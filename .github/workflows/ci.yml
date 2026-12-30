@@ -26,6 +26,8 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - name: Licenses of everything in the app are listed
+        run: node scripts/licenses.mjs check
 
   app:
     strategy:

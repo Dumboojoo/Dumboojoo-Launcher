@@ -233,8 +233,9 @@ fn cannot_sync(error: &io::Error) -> bool {
         error.raw_os_error(),
         Some(libc::ENOTSUP | libc::EINVAL | libc::ENOTTY)
     );
-    #[cfg(not(unix))]
-    let known = false;
+    // "Incorrect function" and "not supported".
+    #[cfg(windows)]
+    let known = matches!(error.raw_os_error(), Some(1 | 50));
     known || error.kind() == io::ErrorKind::Unsupported
 }
 

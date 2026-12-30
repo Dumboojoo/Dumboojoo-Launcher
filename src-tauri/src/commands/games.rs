@@ -37,11 +37,12 @@ pub fn check_game_files(state: AppStateRef) -> AppResult<Vec<i64>> {
             .map(|game| {
                 let source = sources::source(game.source);
                 let missing = !source.is_present(&game);
-                let moved = game
-                    .install_dir
-                    .as_deref()
-                    .is_some_and(|folder| !missing && !folder.is_dir());
-                let folder = moved.then(|| source.folder_now(&game)).flatten();
+                let stored = game.install_dir.as_deref().map(platform::path_key);
+                // The old folder can still be there, with files that were left behind.
+                let folder = (!missing)
+                    .then(|| source.folder_now(&game))
+                    .flatten()
+                    .filter(|folder| stored != Some(platform::path_key(folder)));
                 (game, missing, folder)
             })
             .collect();

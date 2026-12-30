@@ -149,7 +149,8 @@ pub trait GameSource: Sync {
     /// Whether the game's files are still where they were.
     fn is_present(&self, game: &Game) -> bool;
 
-    /// Where another launcher keeps the game now, if it was moved there.
+    /// Where another launcher keeps the game now. `None` if that is unknown or nothing has
+    /// changed.
     fn folder_now(&self, _game: &Game) -> Option<PathBuf> {
         None
     }

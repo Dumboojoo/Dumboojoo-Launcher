@@ -97,13 +97,13 @@ one of 3. If a color does not fit, the settings tell you which one.
 
 **Font and background**
 
-| Variable                | Meaning                                                                                                                |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `--dl-font`             | Names of installed fonts: `"Segoe UI", sans-serif`                                                                     |
-| `--dl-font-file`        | A font in your mod: `url("font.woff2")`, at most 5 MB                                                                  |
-| `--dl-background`       | A picture in your mod: `url("background.jpg")`, JPG, PNG or WebP, at most 20 MB and 8192 pixels on each side           |
-| `--dl-background-shade` | How much background color lies over the picture, `0%` to `100%`. If text would be hard to read, the launcher uses more |
-| `--dl-cover-colors`     | `off` switches off the colors taken from game covers. A theme with own colors or a picture always does that            |
+| Variable                | Meaning                                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `--dl-font`             | Names of installed fonts: `"Segoe UI", sans-serif`                                                                                       |
+| `--dl-font-file`        | A font in your mod: `url("font.woff2")`, at most 5 MB                                                                                    |
+| `--dl-background`       | A picture in your mod: `url("background.jpg")`, JPG, PNG or WebP, at most 20 MB, 8192 pixels on each side and 40 million pixels in total |
+| `--dl-background-shade` | How much background color lies over the picture, `0%` to `100%`. If text would be hard to read, the launcher uses more                   |
+| `--dl-cover-colors`     | `off` switches off the colors taken from game covers. A theme with own colors or a picture always does that                              |
 
 Only one theme can be on at a time. The title bar, the messages of the launcher and the list of
 mods keep the original font, so that they can be read with every theme.

@@ -72,7 +72,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJCNENGRjkwODU1Qjk0QzkKUldUSmxGdUZrUDlNdTJRRDJham9DU0tKb3ZYbWtncXp5WkQrY3kwWjVCd2xzN240ZjJJSHZ2NkkK",
       "endpoints": [
         "https://github.com/Dumboojoo/Dumboojoo-Launcher/releases/latest/download/latest.json"
       ],

@@ -49,13 +49,17 @@
       {t(working ? "actions.cancel" : "updates.later")}
     </button>
     {#if found.obstacle}
-      <button class="button primary" data-autofocus onclick={() => updates.openPage()}>
+      <button
+        class="button primary"
+        data-autofocus={updates.quiet ? undefined : true}
+        onclick={() => updates.openPage()}
+      >
         {t("updates.openPage")}
       </button>
     {:else if !working}
       <button
         class="button primary"
-        data-autofocus
+        data-autofocus={updates.quiet ? undefined : true}
         disabled={playing.current !== undefined}
         onclick={() => updates.install()}
       >

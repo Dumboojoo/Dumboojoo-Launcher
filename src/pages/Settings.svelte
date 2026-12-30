@@ -1,6 +1,7 @@
 <script lang="ts">
   import BackupSettings from "../components/BackupSettings.svelte";
   import Icon from "../components/Icon.svelte";
+  import LicensesDialog from "../components/LicensesDialog.svelte";
   import Logo from "../components/Logo.svelte";
   import ModSettings from "../components/ModSettings.svelte";
   import OnlineArtwork from "../components/OnlineArtwork.svelte";
@@ -16,6 +17,8 @@
   import { importer } from "../lib/importer.svelte";
   import { look } from "../lib/look.svelte";
   import { theme } from "../lib/theme.svelte";
+
+  let showLicenses = $state(false);
 
   async function setLanguage(code: string) {
     const previous = i18n.locale;
@@ -156,11 +159,16 @@
           <button class="button" onclick={() => attempt(api.openRepository)}>
             {t("settings.repository")}
           </button>
+          <button class="button" onclick={() => (showLicenses = true)}>
+            {t("settings.licenses")}
+          </button>
         </div>
       </div>
     </div>
   </section>
 </main>
+
+{#if showLicenses}<LicensesDialog onclose={() => (showLicenses = false)} />{/if}
 
 <style>
   main {

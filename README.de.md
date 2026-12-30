@@ -6,7 +6,7 @@ Alle deine Spiele in einer Bibliothek, auf macOS, Windows und Linux. Ohne Konto 
 
 [English version](README.md)
 
-> **Frühe Entwicklung.** Es gibt noch keine Veröffentlichung. Die Liste zeigt, was schon funktioniert.
+**[Herunterladen](https://github.com/Dumboojoo/Dumboojoo-Launcher/releases/latest)** · [Welche Datei brauche ich?](#installation)
 
 ## Screenshots
 
@@ -63,7 +63,7 @@ Beim ersten Mal kann dein System warnen, siehe [unten](#warnungen-beim-öffnen-e
 
 ## Updates
 
-Beim Start sucht der Launcher nach einer neuen Version und zeigt, was neu ist. „Jetzt aktualisieren“ installiert sie, deine Bibliothek bleibt dabei, wie sie ist. In den Einstellungen kannst du die Suche abschalten oder selbst starten.
+Beim Start und danach einmal am Tag sucht der Launcher nach einer neuen Version und zeigt, was neu ist. „Jetzt aktualisieren“ installiert sie, deine Bibliothek bleibt dabei, wie sie ist. In den Einstellungen kannst du die Suche abschalten oder selbst starten.
 
 Manche Installationen können sich nicht selbst ersetzen, zum Beispiel das `.deb`-Paket. Dann öffnet der Launcher stattdessen die Download-Seite.
 
@@ -110,7 +110,7 @@ Deine Bibliothek bleibt auf deinem Gerät. Der Launcher verändert oder löscht 
 
 Ins Internet geht er nur für zwei Dinge:
 
-- **Updates:** Nach dem Start fragt er GitHub nach der neuesten Version. Dabei wird nichts über dich oder deine Spiele verschickt. Das kannst du abschalten.
+- **Updates:** Nach dem Start und danach einmal am Tag fragt er GitHub nach der neuesten Version. Dabei wird nichts über dich oder deine Spiele verschickt. Das kannst du abschalten.
 - **SteamGridDB**, nur wenn du es einschaltest. Dann werden die Namen oder Steam-Nummern deiner Spiele dorthin geschickt, um Bilder zu finden. Dein API-Key liegt im Schlüsselspeicher deines Systems.
 
 ## Mitmachen
@@ -119,4 +119,4 @@ Siehe [CONTRIBUTING.md](CONTRIBUTING.md) (auf Englisch).
 
 ## Lizenz
 
-[MIT](LICENSE). Die mitgelieferte Schrift Instrument Sans steht unter der SIL Open Font License.
+[MIT](LICENSE). Die App enthält Teile von anderen, zum Beispiel die Schrift Instrument Sans. Deren Lizenzen stehen in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) und in den Einstellungen der App.

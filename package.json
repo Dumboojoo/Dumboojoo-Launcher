@@ -1,7 +1,7 @@
 {
   "name": "dumboojoo-launcher",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A fast, beautiful game launcher for macOS, Windows and Linux.",
   "license": "MIT",
   "author": "Dumboojoo",

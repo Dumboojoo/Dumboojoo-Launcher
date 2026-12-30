@@ -1,6 +1,7 @@
 import { api } from "./api";
 import { app } from "./app.svelte";
 import { big } from "./big.svelte";
+import { dialogs } from "./dialogs.svelte";
 import { errors } from "./errors.svelte";
 import { t } from "./i18n.svelte";
 import { playing } from "./playing.svelte";
@@ -8,6 +9,8 @@ import { toasts } from "./toasts.svelte";
 import type { NewVersion } from "./types";
 
 const DAY = 24 * 60 * 60 * 1000;
+/** Somebody who has pressed no key for this long is not typing. */
+const PAUSE = 3000;
 
 /** New versions of the app itself. Rust checks, downloads and installs. */
 class UpdateStore {
@@ -20,6 +23,11 @@ class UpdateStore {
   newest = $state(false);
   #asking = $state<"quietly" | "wanted">();
   #started = false;
+  #lastKey = 0;
+
+  /** Nobody has asked for the dialog, so no key that is meant for something else may press
+   *  one of its buttons. */
+  readonly quiet = $derived(this.#asking === "quietly");
 
   /** Nobody is interrupted: a dialog that was not asked for waits until the game is over. */
   readonly open = $derived(
@@ -41,6 +49,7 @@ class UpdateStore {
       errors.show(error, () => this.#helpers());
     }
     if (!app.info?.canUpdate) return;
+    window.addEventListener("keydown", () => (this.#lastKey = Date.now()), true);
     const look = () => void (this.enabled && this.#lookQuietly());
     look();
     setInterval(look, DAY);
@@ -55,8 +64,20 @@ class UpdateStore {
     this.busy = undefined;
     if (found === undefined) return;
     this.found = found ?? undefined;
+    if (!found) return;
+    this.newest = false;
     // "Later" counts for this version until the next start.
-    if (found && found.version !== known) this.#asking = "quietly";
+    if (found.version !== known) this.#askLater();
+  }
+
+  /** Not over another dialog and not in the middle of a word. */
+  #askLater() {
+    if (this.#asking || this.busy || !this.found) return;
+    if (dialogs.open || Date.now() - this.#lastKey < PAUSE) {
+      setTimeout(() => this.#askLater(), 1000);
+    } else {
+      this.#asking = "quietly";
+    }
   }
 
   async check() {

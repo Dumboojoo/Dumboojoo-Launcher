@@ -55,23 +55,14 @@ impl GameSource for SteamSource {
     }
 
     fn is_present(&self, game: &Game) -> bool {
-        let Some(folder) = &game.install_dir else {
-            return false;
-        };
-        // Uninstalling can leave the folder behind, but never the manifest.
-        let manifest = folder
-            .ancestors()
-            .find(|parent| {
-                parent
-                    .file_name()
-                    .is_some_and(|name| name.eq_ignore_ascii_case("steamapps"))
-            })
-            .map(|steamapps| steamapps.join(manifest_name(&game.source_id)));
-        let unchanged = folder.is_dir() && manifest.is_none_or(|file| file.is_file());
-        unchanged || self.folder_now(game).is_some()
+        is_unchanged(game) || self.folder_now(game).is_some()
     }
 
+    /// Reads all libraries, so it only looks if the game is no longer where it was.
     fn folder_now(&self, game: &Game) -> Option<PathBuf> {
+        if is_unchanged(game) {
+            return None;
+        }
         moved_to(&platform::steam_folders(), &game.source_id)
     }
 
@@ -93,6 +84,23 @@ impl GameSource for SteamSource {
             None => Ok(None),
         }
     }
+}
+
+/// Whether the game is where the last import has found it.
+fn is_unchanged(game: &Game) -> bool {
+    let Some(folder) = &game.install_dir else {
+        return false;
+    };
+    // Uninstalling can leave the folder behind, but never the manifest.
+    let manifest = folder
+        .ancestors()
+        .find(|parent| {
+            parent
+                .file_name()
+                .is_some_and(|name| name.eq_ignore_ascii_case("steamapps"))
+        })
+        .map(|steamapps| steamapps.join(manifest_name(&game.source_id)));
+    folder.is_dir() && manifest.is_none_or(|file| file.is_file())
 }
 
 /// Steam can move a game to another library, and nobody tells this launcher.

@@ -6,7 +6,7 @@ All your games in one library, on macOS, Windows and Linux. No account, no telem
 
 [Deutsche Version](README.de.md)
 
-> **Early development.** There is no release yet. The list below shows what already works.
+**[Download](https://github.com/Dumboojoo/Dumboojoo-Launcher/releases/latest)** · [Which file do I need?](#installation)
 
 ## Screenshots
 
@@ -63,7 +63,7 @@ Your system may warn you the first time, see [below](#warnings-when-you-open-a-d
 
 ## Updates
 
-The launcher looks for a new version when it starts and shows what is new. "Update now" installs it, your library stays as it is. You can switch the check off in the settings, or start it there yourself.
+The launcher looks for a new version when it starts and then once a day, and shows what is new. "Update now" installs it, your library stays as it is. You can switch the check off in the settings, or start it there yourself.
 
 Some installations cannot replace themselves, for example the `.deb` package. Then the launcher opens the download page instead.
 
@@ -110,7 +110,7 @@ Your library stays on your device. The launcher never changes or deletes game fi
 
 It goes online for two things only:
 
-- **Updates:** after a start it asks GitHub for the newest version. No information about you or your games is sent. You can switch this off.
+- **Updates:** after a start and then once a day it asks GitHub for the newest version. No information about you or your games is sent. You can switch this off.
 - **SteamGridDB**, only if you switch it on. Then the names or Steam numbers of your games are sent there to find pictures. Your API key is kept in the key store of your system.
 
 ## Contributing
@@ -119,4 +119,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-[MIT](LICENSE). The bundled font Instrument Sans is licensed under the SIL Open Font License.
+[MIT](LICENSE). The app contains parts made by others, for example the font Instrument Sans. Their licenses are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) and in the settings of the app.
