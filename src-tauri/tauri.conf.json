@@ -16,7 +16,7 @@
         "default-src": "'self'",
         "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
-        "font-src": "'self'",
+        "font-src": "'self' artwork: http://artwork.localhost",
         "img-src": "'self' artwork: http://artwork.localhost",
         "connect-src": "ipc: http://ipc.localhost",
         "object-src": "'none'",

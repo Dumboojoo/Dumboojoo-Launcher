@@ -1,0 +1,11 @@
+/* Save this file while the launcher is open, and you see the change at once. */
+:root {
+  /* Everything you leave out is mixed from the colors you set. */
+  --dl-bg: #0b1220;
+  --dl-text: #e8eefc;
+  --dl-accent: #8ab8ff;
+  --dl-on-accent: #0b1220;
+
+  --dl-radius: 16px;
+  --dl-radius-cover: 12px;
+}

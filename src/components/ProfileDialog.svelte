@@ -220,7 +220,7 @@
   }
 
   li button:hover:not(:disabled) {
-    background: rgb(255 255 255 / 0.07);
+    background: color-mix(in srgb, var(--dl-text) 7%, transparent);
   }
 
   li button[aria-pressed="true"] {

@@ -52,8 +52,8 @@ pub struct Tracker {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Running {
-    game_id: i64,
-    started_at: i64,
+    pub game_id: i64,
+    pub started_at: i64,
 }
 
 #[derive(Clone, Serialize)]
@@ -218,6 +218,7 @@ impl Tracker {
             changed,
         };
         let state = app.state::<AppState>();
+        state.mods.playing(app, &playing.running);
         let over = playing.running.is_empty();
         let ended = state.controllers.set_playing(!over) && over;
         let wanted = state.big_screen.load(Ordering::Relaxed)

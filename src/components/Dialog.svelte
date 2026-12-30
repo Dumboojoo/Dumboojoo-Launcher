@@ -91,6 +91,8 @@
     overflow-y: auto;
     padding: 20px 24px calc(20px + var(--dl-titlebar) / 2);
     background: rgb(0 0 0 / 0.76);
+    /* A theme with a broken font must not make this unreadable. */
+    font-family: var(--dl-font-default);
     outline: none;
     animation: fade 140ms var(--dl-ease);
   }

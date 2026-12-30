@@ -17,7 +17,11 @@ import type {
   ImportProgress,
   ImportReport,
   KeyStatus,
+  LanguagePack,
   LauncherId,
+  ModList,
+  ModPermission,
+  ModPlace,
   PictureKind,
   Profile,
   ProfileForm,
@@ -27,6 +31,7 @@ import type {
   SizeProgress,
   Statistics,
   Suggestions,
+  ThemeLook,
   YearReview,
 } from "./types";
 import type { PadStyle, Snapshot } from "./pad";
@@ -117,6 +122,21 @@ export const api = {
   setKeepRunning: (enabled: boolean) => invoke<void>("set_keep_running", { enabled }),
   setTrayLabels: (labels: { open: string; quick: string; quit: string }) =>
     invoke<void>("set_tray_labels", { labels }),
+  listMods: () => invoke<ModList>("list_mods"),
+  modLook: () => invoke<{ theme: ThemeLook | null; languages: LanguagePack[] }>("mod_look"),
+  installMod: (path: string) => invoke<{ id: string; replaced: boolean }>("install_mod", { path }),
+  enableMod: (id: string, permissions: ModPermission[]) =>
+    invoke<void>("enable_mod", { id, permissions }),
+  disableMod: (id: string) => invoke<void>("disable_mod", { id }),
+  removeMod: (folder: string) => invoke<void>("remove_mod", { folder }),
+  reloadMods: () => invoke<void>("reload_mods"),
+  setSafeMode: (enabled: boolean) => invoke<void>("set_safe_mode", { enabled }),
+  modsReady: (finished: boolean) => invoke<void>("mods_ready", { finished }),
+  openModsFolder: () => invoke<void>("open_mods_folder"),
+  openModGuide: () => invoke<void>("open_mod_guide"),
+  showModPanels: (place: ModPlace | null, game: number | null) =>
+    invoke<void>("show_mod_panels", { place, game }),
+  clickModButton: (id: string, action: number) => invoke<void>("click_mod_button", { id, action }),
   openLogFile: () => invoke<void>("open_log_file"),
   openDataFolder: () => invoke<void>("open_data_folder"),
   openRepository: () => invoke<void>("open_repository"),
@@ -130,6 +150,11 @@ export function artworkUrl(name: string): string {
 /** A picture that was chosen but is not part of the library yet. */
 export function pickUrl(pick: string): string {
   return `${convertFileSrc("pick", "artwork")}/${pick}`;
+}
+
+/** A file of the active theme. */
+export function themeUrl(kind: "background" | "font", stamp: string): string {
+  return `${convertFileSrc("theme", "artwork")}/${kind}/${stamp}`;
 }
 
 /** Resolves to `null` if the user closes the dialog. */

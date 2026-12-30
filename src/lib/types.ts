@@ -1,3 +1,5 @@
+import type { Messages } from "./translate";
+
 /** Other launchers games can be imported from. */
 export type LauncherId = "steam" | "epic";
 export type SourceId = "manual" | LauncherId;
@@ -115,6 +117,63 @@ export interface Settings {
   coverColors: boolean;
   steamGridDb: boolean;
   keepRunning: boolean;
+}
+
+export const MOD_PERMISSIONS = ["games", "events", "panels", "notifications", "storage"] as const;
+export type ModPermission = (typeof MOD_PERMISSIONS)[number];
+export type ModPlace = "home" | "game" | "statistics";
+
+export interface ModInfo {
+  folder: string;
+  /** `null` if its mod.json cannot be read. */
+  id: string | null;
+  name: string;
+  version: string;
+  author: string;
+  description: string;
+  permissions: ModPermission[];
+  hasTheme: boolean;
+  hasScript: boolean;
+  languages: string[];
+  enabled: boolean;
+  status: "off" | "on" | "asks" | "stopped" | "broken";
+  problem: AppError | null;
+}
+
+export interface ModList {
+  mods: ModInfo[];
+  safeMode: "chosen" | "crashed" | null;
+}
+
+/** An area a script has drawn. */
+export interface ModPanel {
+  mod: string;
+  name: string;
+  place: ModPlace;
+  game: number | null;
+  title: string;
+  content: (
+    | { type: "text"; text: string }
+    | { type: "stat"; label: string; value: string }
+    | { type: "progress"; label: string; value: number }
+    | { type: "list"; items: string[] }
+    | { type: "button"; label: string; action: number }
+  )[];
+}
+
+export interface ThemeLook {
+  variables: Record<string, string>;
+  light: boolean;
+  coverColors: boolean;
+  background: { stamp: string } | null;
+  shade: number;
+  font: { stamp: string } | null;
+}
+
+export interface LanguagePack {
+  code: string;
+  name: string;
+  messages: Messages;
 }
 
 export interface QuickShortcut {

@@ -39,12 +39,13 @@ Die Spiele auf den Bildern sind erfunden.
 - Controller-Modus: eine Ansicht im Vollbild für Xbox-, PlayStation- und andere Controller. Während ein Spiel läuft, reagiert sie nicht auf den Controller
 - Schnellstart: Ein Tastenkürzel öffnet aus jedem Programm ein kleines Suchfeld. Spiel tippen, Enter, läuft
 - Läuft auf Wunsch im Infobereich oder in der Menüleiste weiter
+- Mods: Themes, weitere Sprachen und Skripte mit eigenen Bereichen. Skripte laufen abgeschottet und zeigen dir vorher, was sie dürfen. [Anleitung zum Selberbauen](docs/MODDING.md) (auf Englisch)
 - Klare Fehlermeldungen, die sagen, was passiert ist und was du tun kannst
 - Deutsch und Englisch, jederzeit umschaltbar
 
 ## Geplant
 
-Mods, Sicherung und automatische Updates.
+Sicherung und automatische Updates.
 
 ## Installation
 
@@ -55,6 +56,10 @@ Es gibt noch keinen Download. Die erste Version erscheint unter [Releases](https
 - **Wayland** lässt Programme nicht selbst auf Tastenkürzel hören. Leg in den Einstellungen deines Desktops ein Kürzel an, das `dumboojoo-launcher --quick` ausführt. Beim AppImage nimmst du statt des Namens den Pfad der Datei.
 - **GNOME** zeigt Symbole im Infobereich nur mit einer Erweiterung wie AppIndicator. Ohne sie bietet der Launcher das Weiterlaufen nicht an.
 - **Controller** müssen gelesen werden dürfen. Wird deiner nicht gefunden, installiere die `udev`-Regeln für Controller aus deiner Distribution, zum Beispiel das Paket `steam-devices`.
+
+## Start ohne Mods
+
+Macht ein Mod Ärger, starte mit `--safe-mode`, oder pausiere alle Mods in den Einstellungen. Wird ein Start mit Mods nicht fertig, macht der Launcher das beim nächsten Mal von selbst.
 
 ## Selbst bauen
 

@@ -7,6 +7,7 @@
   import { errors } from "../lib/errors.svelte";
   import { formatDay } from "../lib/format";
   import { i18n, t } from "../lib/i18n.svelte";
+  import { look } from "../lib/look.svelte";
   import { quickMatches } from "../lib/quick";
   import type { Game } from "../lib/types";
 
@@ -27,6 +28,7 @@
     starting = undefined;
     input.focus();
     try {
+      await look.load();
       i18n.use((await api.getSettings()).language ?? i18n.suggested());
       games = await api.listGames();
     } catch (error) {
@@ -78,6 +80,8 @@
 
   onMount(() => {
     i18n.use(i18n.suggested());
+    // The mods may only be ready after this window.
+    look.start().catch((error) => errors.show(error));
     void open();
     const listening = listen("quick-opened", open);
     listening.catch((error) => errors.show(error));
@@ -188,7 +192,7 @@
   }
 
   li[aria-selected="true"] {
-    background: rgb(255 255 255 / 0.14);
+    background: color-mix(in srgb, var(--dl-text) 14%, transparent);
   }
 
   .name {

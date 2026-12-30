@@ -86,7 +86,7 @@
     width: 19em;
     aspect-ratio: 2 / 3;
     border-radius: var(--dl-radius-cover);
-    background: rgb(255 255 255 / 0.06);
+    background: color-mix(in srgb, var(--dl-text) 6%, transparent);
   }
 
   .rolling {

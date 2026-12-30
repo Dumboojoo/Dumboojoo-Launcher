@@ -75,6 +75,19 @@
     "allow-set-quick-shortcut",
     "allow-set-keep-running",
     "allow-set-tray-labels",
+    "allow-list-mods",
+    "allow-mod-look",
+    "allow-install-mod",
+    "allow-enable-mod",
+    "allow-disable-mod",
+    "allow-remove-mod",
+    "allow-reload-mods",
+    "allow-set-safe-mode",
+    "allow-mods-ready",
+    "allow-open-mods-folder",
+    "allow-open-mod-guide",
+    "allow-show-mod-panels",
+    "allow-click-mod-button",
     "allow-report-frontend-error"
   ]
 }

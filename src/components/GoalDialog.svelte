@@ -172,7 +172,7 @@
   }
 
   .icons button:hover {
-    background: rgb(255 255 255 / 0.08);
+    background: color-mix(in srgb, var(--dl-text) 8%, transparent);
   }
 
   .icons button[aria-pressed="true"] {

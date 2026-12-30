@@ -324,7 +324,12 @@
       "SIZE_FOLDER": "Dieser Ordner kann nicht gemessen werden: {path}",
       "LAUNCHER_OPEN": "{launcher} konnte nicht geöffnet werden.",
       "SHORTCUT_SET": "Das Tastenkürzel konnte nicht eingerichtet werden.",
-      "TRAY_SHOW": "Das Symbol für {app} konnte nicht angezeigt werden."
+      "TRAY_SHOW": "Das Symbol für {app} konnte nicht angezeigt werden.",
+      "MOD_READ": "Der Mod „{mod}“ kann nicht benutzt werden.",
+      "MOD_INSTALL": "Dieser Mod konnte nicht installiert werden.",
+      "MOD_CHANGE": "Der Mod konnte nicht geändert werden.",
+      "MOD_SCRIPT": "Der Mod „{mod}“ wurde angehalten.",
+      "MODS_PAUSED": "Zur Sicherheit sind alle Mods pausiert."
     },
     "causes": {
       "arguments_invalid": "In den Startparametern fehlt ein Anführungszeichen.",
@@ -357,7 +362,24 @@
       "folder_too_broad": "In diesem Ordner liegt mehr als nur ein Spiel.",
       "folder_without_game": "Die Spieldatei liegt nicht in diesem Ordner.",
       "shortcut_taken": "Ein anderes Programm benutzt diese Tasten schon.",
-      "shortcut_invalid": "Diese Tasten können nicht als Tastenkürzel benutzt werden."
+      "shortcut_invalid": "Diese Tasten können nicht als Tastenkürzel benutzt werden.",
+      "manifest_missing": "Es gibt keine Datei mod.json.",
+      "manifest_invalid": "Die Datei mod.json enthält einen Fehler.",
+      "mod_needs_update": "Der Mod wurde für eine neuere Version von {app} gemacht.",
+      "mod_duplicate": "Ein anderer Mod hat dieselbe ID.",
+      "mod_file_missing": "Im Ordner des Mods fehlt eine Datei: {file}",
+      "mod_file_invalid": "Eine Datei des Mods ist keine lesbare Textdatei.",
+      "mod_too_large": "Der Mod ist zu groß.",
+      "mod_gone": "Der Mod ist nicht mehr da oder enthält einen Fehler.",
+      "archive_invalid": "Die Datei ist kein ZIP-Archiv oder beschädigt.",
+      "theme_invalid": "Das Theme enthält etwas, das nicht erlaubt ist.",
+      "theme_hard_to_read": "Mit den Farben des Themes wäre Text schlecht lesbar.",
+      "language_invalid": "Die Sprachdatei enthält einen Fehler.",
+      "script_error": "Im Skript ist ein Fehler aufgetreten.",
+      "script_too_slow": "Das Skript hat zu lange gebraucht.",
+      "script_too_big": "Das Skript hat zu viel Speicher gebraucht.",
+      "start_unfinished": "Der letzte Start mit Mods wurde nicht fertig.",
+      "mod_already_there": "Der Ordner liegt schon im Mod-Ordner."
     },
     "hints": {
       "COLLECTION_DUPLICATE": "Wähle einen anderen Namen.",
@@ -398,7 +420,24 @@
       "folder_too_broad": "Wähle den Ordner, in dem nur dieses Spiel liegt.",
       "folder_without_game": "Wähle den Ordner, in dem die Spieldatei liegt.",
       "shortcut_taken": "Wähle andere Tasten oder ändere sie im anderen Programm.",
-      "shortcut_invalid": "Nimm eine Sondertaste wie Alt und dazu einen Buchstaben, eine Zahl oder eine F-Taste."
+      "shortcut_invalid": "Nimm eine Sondertaste wie Alt und dazu einen Buchstaben, eine Zahl oder eine F-Taste.",
+      "manifest_missing": "Wähle den Ordner oder die ZIP-Datei, in der die mod.json liegt.",
+      "manifest_invalid": "Die technischen Details zeigen die Stelle. Frag sonst den Autor des Mods.",
+      "mod_needs_update": "Installiere die neueste Version von {app}.",
+      "mod_duplicate": "Beide bleiben aus, bis du einen davon löschst.",
+      "mod_file_missing": "Installiere den Mod noch einmal, oder frag seinen Autor.",
+      "mod_file_invalid": "Speichere die Datei als UTF-8, oder frag den Autor des Mods.",
+      "mod_too_large": "Erlaubt sind höchstens 50 MB. Einzelne Dateien haben eigene Grenzen, siehe Details.",
+      "mod_gone": "Lade die Mods in den Einstellungen neu.",
+      "archive_invalid": "Lade die Datei noch einmal herunter.",
+      "theme_invalid": "Die technischen Details zeigen die Stelle. Was erlaubt ist, steht in der Anleitung.",
+      "theme_hard_to_read": "Wähle Farben mit mehr Unterschied. Die technischen Details zeigen, welche.",
+      "language_invalid": "Die technischen Details zeigen die Stelle. Frag sonst den Autor des Mods.",
+      "script_error": "{app} läuft normal weiter. Starte den Mod neu, oder schick die technischen Details an seinen Autor.",
+      "script_too_slow": "{app} läuft normal weiter. Starte den Mod neu, oder schreib seinem Autor, wenn es wieder passiert.",
+      "script_too_big": "{app} läuft normal weiter. Starte den Mod neu, oder schreib seinem Autor, wenn es wieder passiert.",
+      "start_unfinished": "Schalte den zuletzt geänderten Mod in den Einstellungen aus und lass die Mods dann wieder zu.",
+      "mod_already_there": "Du musst ihn nicht installieren. Schalte den Mod einfach in der Liste ein."
     }
   },
   "dice": {
@@ -647,5 +686,51 @@
     "hints": {
       "select": "Auswählen"
     }
+  },
+  "mods": {
+    "title": "Mods",
+    "text": "Mods verändern Aussehen und Sprache oder fügen eigene Bereiche hinzu. Jeder kann welche bauen.",
+    "none": "Du hast noch keine Mods.",
+    "by": "Version {version} von {maker}",
+    "from": "Mod: {mod}",
+    "kinds": {
+      "theme": "Theme",
+      "language": "Sprache: {names}",
+      "script": "Skript"
+    },
+    "installArchive": "ZIP-Datei installieren",
+    "installFolder": "Ordner installieren",
+    "pickArchive": "Mod als ZIP-Datei wählen",
+    "pickFolder": "Ordner mit der mod.json wählen",
+    "installed": "{mod} ist installiert.",
+    "updated": "{mod} wurde ersetzt.",
+    "openFolder": "Mod-Ordner öffnen",
+    "reload": "Neu laden",
+    "guide": "Anleitung zum Selberbauen",
+    "enable": "Einschalten",
+    "enableTitle": "{mod} einschalten?",
+    "enableText": "Dieser Mod enthält ein Skript von {maker}. {app} hat es nicht geprüft.",
+    "wants": "Das darf der Mod dann:",
+    "wantsNothing": "Der Mod braucht keine Berechtigungen.",
+    "limits": "Auf deine Dateien, andere Programme, das Internet und deinen API-Key hat kein Mod Zugriff.",
+    "permissions": {
+      "games": "Namen, Spielzeiten und Favoriten deiner Spiele lesen",
+      "events": "Erfahren, wann du ein Spiel startest und beendest",
+      "panels": "Eigene Bereiche auf Start, Spielseite und Statistik zeigen",
+      "notifications": "Kurze Meldungen zeigen",
+      "storage": "Sich eigene Notizen auf diesem Gerät merken"
+    },
+    "asks": "Dieser Mod möchte neue Berechtigungen und ist bis dahin aus.",
+    "check": "Ansehen",
+    "restart": "Neu starten",
+    "remove": "Mod löschen",
+    "removeNamed": "{mod} löschen",
+    "removeTitle": "{mod} löschen?",
+    "removeText": "Der Ordner des Mods und alles, was er sich gemerkt hat, werden gelöscht. Deine Spiele bleiben unverändert.",
+    "safeStart": "Alle Mods pausieren",
+    "safeChosen": "Alle Mods sind pausiert.",
+    "safeCrashed": "Der letzte Start mit Mods wurde nicht fertig. Zur Sicherheit sind alle Mods pausiert. Schalte am besten den zuletzt geänderten Mod aus, bevor du weitermachst.",
+    "safeEnd": "Mods wieder zulassen",
+    "colorsFromTheme": "Gerade bestimmt dein Theme die Farben."
   }
 }

@@ -1,0 +1,9 @@
+{
+  "id": "midnight",
+  "name": "Midnight",
+  "version": "1.0.0",
+  "author": "Dumboojoo",
+  "description": "A calm dark blue with softer corners.",
+  "apiVersion": 1,
+  "theme": "theme.css"
+}

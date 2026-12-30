@@ -2,6 +2,7 @@
   import BarChart, { type Bar } from "../components/BarChart.svelte";
   import GameIcon from "../components/GameIcon.svelte";
   import Icon from "../components/Icon.svelte";
+  import ModPanels from "../components/ModPanels.svelte";
   import YearInReview from "../components/YearInReview.svelte";
   import { api } from "../lib/api";
   import { parseDay } from "../lib/chart";
@@ -205,10 +206,18 @@
     </section>
   </div>
 
+  <div class="mods"><ModPanels place="statistics" /></div>
+
   {#if found && found.years.length > 0}<YearInReview years={found.years} />{/if}
 </main>
 
 <style>
+  .mods {
+    display: grid;
+    gap: 20px;
+    margin: 20px 0;
+  }
+
   main {
     height: calc(100% - var(--dl-titlebar));
     margin-top: var(--dl-titlebar);
@@ -363,7 +372,7 @@
   }
 
   ol button:hover {
-    background: rgb(255 255 255 / 0.07);
+    background: color-mix(in srgb, var(--dl-text) 7%, transparent);
   }
 
   .name {

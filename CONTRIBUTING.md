@@ -26,6 +26,7 @@ cargo test
 | `src-tauri/src/sources`       | one module per game source, all with the same interface |
 | `src-tauri/src/platform`      | one file per operating system                           |
 | `src-tauri/src/library`       | games, collections, pictures                            |
+| `src-tauri/src/mods`          | themes, language packs and scripts from users           |
 | `src-tauri/migrations`        | database schema                                         |
 
 ## Rules

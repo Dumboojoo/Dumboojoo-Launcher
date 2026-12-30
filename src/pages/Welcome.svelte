@@ -116,6 +116,7 @@
   .brand p {
     margin-top: 22px;
     max-width: 8ch;
+    font-family: var(--dl-font-default);
     font-size: clamp(44px, 6vw, 84px);
     font-stretch: 78%;
     font-weight: 700;

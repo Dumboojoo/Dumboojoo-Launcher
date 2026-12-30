@@ -10,15 +10,17 @@
     checked: boolean;
     onchange: (checked: boolean) => void;
   } = $props();
+
+  function change(event: Event & { currentTarget: HTMLInputElement }) {
+    const wanted = event.currentTarget.checked;
+    // It only moves when it has really changed, for example not if the user cancels.
+    event.currentTarget.checked = checked;
+    onchange(wanted);
+  }
 </script>
 
 <label>
-  <input
-    type="checkbox"
-    role="switch"
-    {checked}
-    onchange={(event) => onchange(event.currentTarget.checked)}
-  />
+  <input type="checkbox" role="switch" {checked} onchange={change} />
   <span>
     {label}
     {#if text}<span class="dim">{text}</span>{/if}

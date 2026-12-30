@@ -11,6 +11,7 @@ use crate::{
     db,
     errors::AppResult,
     library::images::ImageStore,
+    mods::Mods,
     playtime::Tracker,
     shortcut::QuickShortcut,
     tray::Tray,
@@ -30,6 +31,7 @@ pub struct AppState {
     pub closed: AtomicBool,
     pub shortcut: QuickShortcut,
     pub tray: Tray,
+    pub mods: Mods,
     /// Only one search for missing pictures runs at a time.
     pub artwork_search: Mutex<()>,
     /// Only one search for the sizes of all games runs at a time.
@@ -41,6 +43,7 @@ impl AppState {
     pub fn new(data_dir: PathBuf, log_dir: PathBuf) -> Self {
         Self {
             artwork_dir: data_dir.join("artwork"),
+            mods: Mods::new(&data_dir),
             data_dir,
             log_dir,
             tracker: Tracker::default(),

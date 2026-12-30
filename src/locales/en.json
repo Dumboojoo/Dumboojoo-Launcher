@@ -324,7 +324,12 @@
       "SIZE_FOLDER": "This folder cannot be measured: {path}",
       "LAUNCHER_OPEN": "{launcher} could not be opened.",
       "SHORTCUT_SET": "The shortcut could not be set up.",
-      "TRAY_SHOW": "The symbol for {app} could not be shown."
+      "TRAY_SHOW": "The symbol for {app} could not be shown.",
+      "MOD_READ": "The mod “{mod}” cannot be used.",
+      "MOD_INSTALL": "This mod could not be installed.",
+      "MOD_CHANGE": "The mod could not be changed.",
+      "MOD_SCRIPT": "The mod “{mod}” was stopped.",
+      "MODS_PAUSED": "To be safe, all mods are paused."
     },
     "causes": {
       "arguments_invalid": "A quotation mark is missing in the launch options.",
@@ -357,7 +362,24 @@
       "folder_too_broad": "This folder holds more than one game.",
       "folder_without_game": "The game file is not in this folder.",
       "shortcut_taken": "Another program already uses these keys.",
-      "shortcut_invalid": "These keys cannot be used as a shortcut."
+      "shortcut_invalid": "These keys cannot be used as a shortcut.",
+      "manifest_missing": "There is no mod.json file.",
+      "manifest_invalid": "The mod.json file contains a mistake.",
+      "mod_needs_update": "The mod was made for a newer version of {app}.",
+      "mod_duplicate": "Another mod has the same ID.",
+      "mod_file_missing": "A file is missing in the folder of the mod: {file}",
+      "mod_file_invalid": "A file of the mod is not a readable text file.",
+      "mod_too_large": "The mod is too large.",
+      "mod_gone": "The mod is no longer there or contains a mistake.",
+      "archive_invalid": "The file is not a ZIP archive or is damaged.",
+      "theme_invalid": "The theme contains something that is not allowed.",
+      "theme_hard_to_read": "With the colors of the theme, text would be hard to read.",
+      "language_invalid": "The language file contains a mistake.",
+      "script_error": "An error occurred in the script.",
+      "script_too_slow": "The script took too long.",
+      "script_too_big": "The script used too much memory.",
+      "start_unfinished": "The last start with mods was not finished.",
+      "mod_already_there": "The folder is already in the mods folder."
     },
     "hints": {
       "COLLECTION_DUPLICATE": "Choose another name.",
@@ -398,7 +420,24 @@
       "folder_too_broad": "Choose the folder that only holds this game.",
       "folder_without_game": "Choose the folder that holds the game file.",
       "shortcut_taken": "Choose other keys, or change them in the other program.",
-      "shortcut_invalid": "Use a special key like Alt together with a letter, a number or an F key."
+      "shortcut_invalid": "Use a special key like Alt together with a letter, a number or an F key.",
+      "manifest_missing": "Choose the folder or ZIP file that contains the mod.json.",
+      "manifest_invalid": "The technical details show where. Otherwise ask the author of the mod.",
+      "mod_needs_update": "Install the latest version of {app}.",
+      "mod_duplicate": "Both stay off until you delete one of them.",
+      "mod_file_missing": "Install the mod again, or ask its author.",
+      "mod_file_invalid": "Save the file as UTF-8, or ask the author of the mod.",
+      "mod_too_large": "At most 50 MB are allowed. Some files have limits of their own, see the details.",
+      "mod_gone": "Reload the mods in the settings.",
+      "archive_invalid": "Download the file again.",
+      "theme_invalid": "The technical details show where. The guide lists what is allowed.",
+      "theme_hard_to_read": "Choose colors with more contrast. The technical details show which ones.",
+      "language_invalid": "The technical details show where. Otherwise ask the author of the mod.",
+      "script_error": "{app} keeps running normally. Restart the mod, or send the technical details to its author.",
+      "script_too_slow": "{app} keeps running normally. Restart the mod, or write to its author if it happens again.",
+      "script_too_big": "{app} keeps running normally. Restart the mod, or write to its author if it happens again.",
+      "start_unfinished": "Turn off the mod you changed last in the settings, and then allow mods again.",
+      "mod_already_there": "There is no need to install it. Just turn the mod on in the list."
     }
   },
   "dice": {
@@ -647,5 +686,51 @@
     "hints": {
       "select": "Select"
     }
+  },
+  "mods": {
+    "title": "Mods",
+    "text": "Mods change the look and the language or add areas of their own. Anyone can make them.",
+    "none": "You have no mods yet.",
+    "by": "Version {version} by {maker}",
+    "from": "Mod: {mod}",
+    "kinds": {
+      "theme": "Theme",
+      "language": "Language: {names}",
+      "script": "Script"
+    },
+    "installArchive": "Install ZIP file",
+    "installFolder": "Install folder",
+    "pickArchive": "Choose a mod as a ZIP file",
+    "pickFolder": "Choose the folder with the mod.json",
+    "installed": "{mod} is installed.",
+    "updated": "{mod} was replaced.",
+    "openFolder": "Open mods folder",
+    "reload": "Reload",
+    "guide": "How to make your own",
+    "enable": "Turn on",
+    "enableTitle": "Turn on {mod}?",
+    "enableText": "This mod contains a script by {maker}. {app} has not checked it.",
+    "wants": "The mod may then:",
+    "wantsNothing": "The mod needs no permissions.",
+    "limits": "No mod can reach your files, other programs, the internet or your API key.",
+    "permissions": {
+      "games": "Read the names, playtimes and favorites of your games",
+      "events": "Know when you start and end a game",
+      "panels": "Show areas of its own on the home, game and statistics pages",
+      "notifications": "Show short messages",
+      "storage": "Remember its own notes on this device"
+    },
+    "asks": "This mod wants new permissions and is off until then.",
+    "check": "Have a look",
+    "restart": "Restart",
+    "remove": "Delete mod",
+    "removeNamed": "Delete {mod}",
+    "removeTitle": "Delete {mod}?",
+    "removeText": "The folder of the mod and everything it has remembered will be deleted. Your games stay as they are.",
+    "safeStart": "Pause all mods",
+    "safeChosen": "All mods are paused.",
+    "safeCrashed": "The last start with mods was not finished. To be safe, all mods are paused. It is best to turn off the mod you changed last before you go on.",
+    "safeEnd": "Allow mods again",
+    "colorsFromTheme": "Your theme sets the colors at the moment."
   }
 }

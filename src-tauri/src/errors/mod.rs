@@ -51,6 +51,13 @@ pub enum ErrorCode {
     ShortcutSet,
     /// The symbol next to the clock.
     TrayShow,
+    /// A mod in the folder cannot be used.
+    ModRead,
+    ModInstall,
+    /// Switching it on or off, or removing it.
+    ModChange,
+    /// Its script was stopped.
+    ModScript,
     Internal,
 }
 
@@ -97,6 +104,27 @@ pub enum Cause {
     /// Another program already uses it.
     ShortcutTaken,
     ShortcutInvalid,
+    /// The file mod.json.
+    ManifestMissing,
+    ManifestInvalid,
+    /// Made for a newer version of the app.
+    ModNeedsUpdate,
+    ModDuplicate,
+    /// It is already in the folder for mods.
+    ModAlreadyThere,
+    ModFileMissing,
+    ModFileInvalid,
+    ModTooLarge,
+    /// It was in the list a moment ago.
+    ModGone,
+    ArchiveInvalid,
+    ThemeInvalid,
+    /// Text would disappear in the background.
+    ThemeHardToRead,
+    LanguageInvalid,
+    ScriptError,
+    ScriptTooSlow,
+    ScriptTooBig,
 }
 
 #[derive(Debug, Clone, Serialize)]

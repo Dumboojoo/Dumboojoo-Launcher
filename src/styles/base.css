@@ -46,20 +46,27 @@
     --dl-bg 500ms ease,
     --dl-glow 500ms ease;
 
-  /* The game colours come from the cover of the selected game, see theme.svelte.ts. */
+  /*
+   * Themes may change what docs/MODDING.md lists. The mixtures below are also in
+   * src-tauri/src/mods/theme.rs, which checks whether everything can be read.
+   *
+   * The game colours come from the cover of the selected game, see theme.svelte.ts.
+   */
   --dl-bg: var(--dl-game-tint, #0c0c0c);
   --dl-glow: var(--dl-game-glow, transparent);
-  --dl-surface: color-mix(in srgb, var(--dl-bg), white 5%);
-  --dl-surface-raised: color-mix(in srgb, var(--dl-bg), white 11%);
-  --dl-line: rgb(255 255 255 / 0.11);
-  --dl-line-strong: rgb(255 255 255 / 0.42);
+  --dl-surface: color-mix(in srgb, var(--dl-bg), var(--dl-text) 5%);
+  --dl-surface-raised: color-mix(in srgb, var(--dl-bg), var(--dl-text) 11%);
+  --dl-line: color-mix(in srgb, var(--dl-text) 11%, transparent);
+  --dl-line-strong: color-mix(in srgb, var(--dl-text) 42%, transparent);
   --dl-text: #f5f5f5;
   --dl-text-dim: #b0b0b0;
   --dl-accent: var(--dl-game-accent, #f5f5f5);
   --dl-on-accent: #0c0c0c;
   --dl-danger: #ff9c86;
+  --dl-on-danger: #2b0a03;
 
-  --dl-font: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --dl-font-default: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --dl-font: var(--dl-font-default);
   --dl-radius: 10px;
   --dl-radius-cover: 7px;
   --dl-gap: 20px;
@@ -83,7 +90,12 @@ body,
 
 body {
   overflow: hidden;
-  background: var(--dl-bg);
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--dl-bg) var(--dl-background-shade, 100%), transparent) 0 0
+    ),
+    var(--dl-background, none) center / cover,
+    var(--dl-bg);
   color: var(--dl-text);
   font: 400 15px/1.5 var(--dl-font);
   -webkit-font-smoothing: antialiased;
@@ -166,14 +178,14 @@ button:disabled {
   min-height: 40px;
   padding: 0 16px;
   border-radius: var(--dl-radius);
-  background: rgb(255 255 255 / 0.12);
+  background: color-mix(in srgb, var(--dl-text) 12%, transparent);
   font-weight: 550;
   white-space: nowrap;
   transition: background 140ms var(--dl-ease);
 }
 
 .button:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.2);
+  background: color-mix(in srgb, var(--dl-text) 20%, transparent);
 }
 
 .button.primary {
@@ -205,7 +217,7 @@ button:disabled {
 }
 
 .icon-button:hover {
-  background: rgb(255 255 255 / 0.14);
+  background: color-mix(in srgb, var(--dl-text) 14%, transparent);
 }
 
 .field {

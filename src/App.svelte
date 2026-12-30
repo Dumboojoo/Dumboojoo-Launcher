@@ -11,6 +11,7 @@
   import GameForm from "./components/GameForm.svelte";
   import GoalBanner from "./components/GoalBanner.svelte";
   import ImportDialog from "./components/ImportDialog.svelte";
+  import ModDialog from "./components/ModDialog.svelte";
   import ProfileDialog from "./components/ProfileDialog.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import SizeDialog from "./components/SizeDialog.svelte";
@@ -27,6 +28,8 @@
   import { i18n, t } from "./lib/i18n.svelte";
   import { importer } from "./lib/importer.svelte";
   import { library } from "./lib/library.svelte";
+  import { look } from "./lib/look.svelte";
+  import { mods } from "./lib/mods.svelte";
   import { online } from "./lib/online.svelte";
   import { playing } from "./lib/playing.svelte";
   import { recentGames } from "./lib/filter";
@@ -93,6 +96,8 @@
     try {
       app.info = await api.appInfo();
       await api.startupCheck();
+      // Before the first text, because the language can come from a mod.
+      await look.load();
       const settings = await api.getSettings();
       i18n.use(settings.language ?? i18n.suggested());
       theme.enabled = settings.coverColors;
@@ -105,6 +110,8 @@
         listening = true;
         listenToWindows().catch((error) => errors.show(error));
         controller.start().catch((error) => errors.show(error));
+        look.start().catch((error) => errors.show(error));
+        mods.start().catch((error) => errors.show(error));
       }
       online.start(settings.steamGridDb).catch((error) => errors.show(error));
     } catch (error) {
@@ -181,6 +188,7 @@
 {/if}
 {#if dice.open && !big.open}<DiceDialog />{/if}
 {#if profile.editing}<ProfileDialog />{/if}
+{#if mods.asking}<ModDialog mod={mods.asking} />{/if}
 {#if sizes.asking}<SizeDialog game={sizes.asking} />{/if}
 <ErrorDialog />
 <GoalBanner />

@@ -22,11 +22,16 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # Keeps the key for SteamGridDB in the key store of the system.
 keyring = "4.2"
 log = "0.4"
+# Notices changed mods, so that a theme can be edited live.
+notify = "9"
 # rusqlite_migration 2.9 needs rusqlite 0.43. Upgrade both together.
 rusqlite = { version = "0.43", features = ["bundled"] }
 rusqlite_migration = "2.9"
 # Same version as in tauri-plugin-dialog. Only for errors before a window exists.
 rfd = { version = "0.18", default-features = false }
+# Runs the scripts of mods. Its features for other allocators would switch off the limit
+# for memory.
+rquickjs = "0.15"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Only reads which programs are running, to measure playtime, and how full drives are.
@@ -38,6 +43,7 @@ tauri-plugin-log = "2.10"
 tauri-plugin-opener = "2.7"
 tauri-plugin-single-instance = "2.5"
 uuid = { version = "1", features = ["v4"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 # Windows and macOS bring their own encryption for web requests, which keeps the app
 # small. On Linux it would tie the app to one version of OpenSSL.
@@ -54,6 +60,7 @@ windows-sys = { version = "0.61", features = [
   "Win32_Storage_FileSystem",
   "Win32_System_Com",
   "Win32_System_Registry",
+  "Win32_System_Threading",
   "Win32_System_WindowsProgramming",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",

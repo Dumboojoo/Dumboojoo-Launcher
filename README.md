@@ -39,12 +39,13 @@ The games in the pictures are made up.
 - Controller mode: a full screen view for Xbox, PlayStation and other controllers. It ignores the controller while a game is running
 - Quick start: a keyboard shortcut opens a small search field from any program. Type a game, press Enter, play
 - Keeps running in the tray or menu bar if you want
+- Mods: themes, more languages and scripts with areas of their own. Scripts run isolated and show you first what they may do. [How to make your own](docs/MODDING.md)
 - Clear error messages that say what happened and what you can do
 - English and German, switchable at any time
 
 ## Planned
 
-Mods, backup and automatic updates.
+Backup and automatic updates.
 
 ## Installation
 
@@ -55,6 +56,10 @@ There is no download yet. The first release will appear under [Releases](https:/
 - **Wayland** does not let programs listen for keyboard shortcuts themselves. Create a shortcut in the settings of your desktop that runs `dumboojoo-launcher --quick`. With the AppImage, use its path instead of the name.
 - **GNOME** only shows tray icons with an extension such as AppIndicator. Without it, the launcher does not offer to keep running in the tray.
 - **Controllers** need permission to be read. If yours is not found, install the `udev` rules for game controllers from your distribution, for example the package `steam-devices`.
+
+## Starting without mods
+
+If a mod causes trouble, start with `--safe-mode` or pause all mods in the settings. If a start with mods does not finish, the launcher does that on its own the next time.
 
 ## Build it yourself
 

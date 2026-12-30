@@ -8,6 +8,7 @@ mod errors;
 mod history;
 mod library;
 mod logging;
+mod mods;
 mod platform;
 mod playtime;
 mod quick;
@@ -34,15 +35,26 @@ const LEAVE_BIG_SCREEN: &str = "leave-big-screen";
 const BACKGROUND: Color = Color(12, 12, 12, 255);
 
 pub fn run() {
+    // Scripts of mods run in a process of their own, see `engine.rs`.
+    if std::env::args().nth(1).as_deref() == Some(mods::engine::ARGUMENT) {
+        return mods::engine::main();
+    }
     let mut builder = tauri::Builder::default();
     // Must be the first plugin. A second start only shows the open window. A test with
     // its own data must not end up in the app the user has open.
     if test_folder().is_none() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, arguments, _| {
-            if arguments.iter().any(|one| one == quick::ARGUMENT) {
+            let asked = |argument: &str| arguments.iter().any(|one| one == argument);
+            if asked(quick::ARGUMENT) {
                 quick::show(app);
-            } else {
-                show_main_window(app);
+                return;
+            }
+            show_main_window(app);
+            if asked(mods::SAFE_MODE)
+                && let Some(state) = app.try_state::<AppState>()
+                && let Err(error) = state.mods.set_safe_mode(app, true)
+            {
+                error.log();
             }
         }));
     }
@@ -127,6 +139,19 @@ pub fn run() {
             commands::window::set_quick_shortcut,
             commands::window::set_keep_running,
             commands::window::set_tray_labels,
+            commands::mods::list_mods,
+            commands::mods::mod_look,
+            commands::mods::install_mod,
+            commands::mods::enable_mod,
+            commands::mods::disable_mod,
+            commands::mods::remove_mod,
+            commands::mods::reload_mods,
+            commands::mods::set_safe_mode,
+            commands::mods::mods_ready,
+            commands::mods::open_mods_folder,
+            commands::mods::open_mod_guide,
+            commands::mods::show_mod_panels,
+            commands::mods::click_mod_button,
             commands::report_frontend_error,
         ])
         .build(tauri::generate_context!());
@@ -136,6 +161,7 @@ pub fn run() {
             RunEvent::Exit => {
                 if let Some(state) = app.try_state::<AppState>() {
                     state.tracker.note_all(&state);
+                    state.mods.closed();
                 }
             }
             // A click on the symbol in the Dock.

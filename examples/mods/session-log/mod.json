@@ -1,0 +1,10 @@
+{
+  "id": "session-log",
+  "name": "Session log",
+  "version": "1.0.0",
+  "author": "Dumboojoo",
+  "description": "Shows what you played last and tells you how long it was.",
+  "apiVersion": 1,
+  "permissions": ["events", "panels", "notifications", "storage"],
+  "script": "main.js"
+}

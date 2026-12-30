@@ -82,12 +82,25 @@
 
   .shade {
     background:
-      linear-gradient(to bottom, rgb(12 12 12 / 0.62), transparent 100px),
-      linear-gradient(to top, var(--dl-bg) 4%, rgb(12 12 12 / 0.7) 32%, transparent 62%),
-      linear-gradient(to right, rgb(12 12 12 / 0.45), transparent 55%);
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--dl-bg) 62%, transparent),
+        transparent 100px
+      ),
+      linear-gradient(
+        to top,
+        var(--dl-bg) 4%,
+        color-mix(in srgb, var(--dl-bg) 70%, transparent) 32%,
+        transparent 62%
+      ),
+      linear-gradient(to right, color-mix(in srgb, var(--dl-bg) 45%, transparent), transparent 55%);
   }
 
   .beside {
-    background: linear-gradient(to right, rgb(12 12 12 / 0.7), transparent 50%);
+    background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--dl-bg) 70%, transparent),
+      transparent 50%
+    );
   }
 </style>

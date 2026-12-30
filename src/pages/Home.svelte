@@ -3,6 +3,7 @@
   import Cover from "../components/Cover.svelte";
   import GameTitle from "../components/GameTitle.svelte";
   import Icon from "../components/Icon.svelte";
+  import ModPanels from "../components/ModPanels.svelte";
   import PlayButton from "../components/PlayButton.svelte";
   import { dice } from "../lib/dice.svelte";
   import { recentGames } from "../lib/filter";
@@ -73,6 +74,8 @@
       </div>
     </section>
 
+    <div class="mods"><ModPanels place="home" /></div>
+
     <section class="recent">
       <h2>{t(rowTitle)}</h2>
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -96,6 +99,18 @@
 {/if}
 
 <style>
+  .mods {
+    position: absolute;
+    top: calc(var(--dl-titlebar) + 20px);
+    right: var(--dl-page);
+    display: grid;
+    gap: 14px;
+    width: 300px;
+    /* The row with the games below stays free. */
+    max-height: calc(100% - var(--dl-titlebar) - 360px);
+    overflow-y: auto;
+  }
+
   main {
     position: relative;
     display: flex;

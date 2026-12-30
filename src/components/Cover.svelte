@@ -72,6 +72,8 @@
     -webkit-line-clamp: 4;
     line-clamp: 4;
     overflow: hidden;
+    /* The colours below it are always dark, whatever the theme. */
+    color: #f5f5f5;
     font-size: clamp(11px, 12.5cqw, 34px);
     font-stretch: 82%;
     font-weight: 680;

@@ -1,5 +1,6 @@
 import { api } from "./api";
 import { pictureOf } from "./artwork";
+import { look } from "./look.svelte";
 import type { Colors, Game } from "./types";
 
 const VARIABLES = {
@@ -18,7 +19,9 @@ class Theme {
   async show(game: Game | undefined) {
     const turn = ++this.#turn;
     const picture = game && (pictureOf(game, "cover") ?? pictureOf(game, "hero"));
-    if (!this.enabled || !game || !picture) return this.#apply(null);
+    // The colours of a theme were chosen together, a cover would only disturb them.
+    const allowed = this.enabled && look.theme?.coverColors !== false;
+    if (!allowed || !game || !picture) return this.#apply(null);
     if (!this.#known.has(picture)) {
       // Colours are decoration, so a problem with them is only in the log file.
       const colors = await api.gameColors(game.id).catch(() => null);

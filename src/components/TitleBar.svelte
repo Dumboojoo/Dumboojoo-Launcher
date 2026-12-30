@@ -111,6 +111,8 @@
     align-items: center;
     height: var(--dl-titlebar);
     padding-left: 16px;
+    /* A theme with a broken font must not make this unreadable. */
+    font-family: var(--dl-font-default);
   }
 
   header.native {
@@ -171,7 +173,7 @@
   }
 
   .big:hover {
-    background: rgb(255 255 255 / 0.14);
+    background: color-mix(in srgb, var(--dl-text) 14%, transparent);
     color: var(--dl-text);
   }
 
@@ -202,7 +204,7 @@
   }
 
   .window button:hover {
-    background: rgb(255 255 255 / 0.14);
+    background: color-mix(in srgb, var(--dl-text) 14%, transparent);
   }
 
   .window .close:hover {

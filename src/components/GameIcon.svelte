@@ -36,7 +36,7 @@
     overflow: hidden;
     border-radius: 6px;
     background: linear-gradient(160deg, var(--from), var(--to));
-    color: var(--dl-text);
+    color: #f5f5f5;
     font-size: 13px;
     font-weight: 700;
     line-height: 1;

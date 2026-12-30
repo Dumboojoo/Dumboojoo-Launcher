@@ -1,10 +1,12 @@
 import { APP_NAME, AUTHOR } from "./brand";
+import { isLocale, usableTexts } from "./pack";
 import { fill, lookup, type Messages, type Params } from "./translate";
+import type { LanguagePack } from "./types";
 
-/** A new language only needs a new file in this folder. */
+/** A new language only needs a new file in this folder, or in a mod. */
 const files = import.meta.glob<Messages>("../locales/*.json", { eager: true, import: "default" });
 
-const languages = new Map(
+const builtIn = new Map(
   Object.entries(files).map(([path, messages]) => [
     path.replace(/^.*\/(.+)\.json$/, "$1"),
     messages,
@@ -14,31 +16,48 @@ const languages = new Map(
 const FALLBACK = "en";
 
 class I18n {
-  locale = $state(FALLBACK);
+  #languages = $state.raw(builtIn);
+  /** Stays, even while the mod with this language is switched off. */
+  #wanted = $state(FALLBACK);
 
-  readonly available = [...languages].map(([code, messages]) => ({
-    code,
-    name: lookup(messages, "language.name") ?? code,
-  }));
+  readonly locale = $derived(this.#languages.has(this.#wanted) ? this.#wanted : FALLBACK);
+
+  readonly available = $derived(
+    [...this.#languages].map(([code, messages]) => ({
+      code,
+      name: lookup(messages, "language.name") ?? code,
+    })),
+  );
 
   /** The best match for the system language. */
   suggested(): string {
     for (const wanted of navigator.languages) {
       const short = wanted.split("-")[0] ?? "";
-      if (languages.has(wanted)) return wanted;
-      if (languages.has(short)) return short;
+      if (this.#languages.has(wanted)) return wanted;
+      if (this.#languages.has(short)) return short;
     }
     return FALLBACK;
   }
 
   use(code: string) {
-    this.locale = languages.has(code) ? code : FALLBACK;
+    this.#wanted = code;
+    document.documentElement.lang = this.locale;
+  }
+
+  /** Languages from mods. They can add to the ones of the app, but not replace them. */
+  setPacks(packs: LanguagePack[]) {
+    const original = builtIn.get(FALLBACK) ?? {};
+    const more = packs
+      .filter(({ code }) => !builtIn.has(code) && isLocale(code))
+      .map(({ code, messages }) => [code, usableTexts(messages, original)] as const);
+    this.#languages = new Map([...builtIn, ...more]);
     document.documentElement.lang = this.locale;
   }
 
   find(key: string, params: Params = {}): string | undefined {
     const text =
-      lookup(languages.get(this.locale) ?? {}, key) ?? lookup(languages.get(FALLBACK) ?? {}, key);
+      lookup(this.#languages.get(this.locale) ?? {}, key) ??
+      lookup(builtIn.get(FALLBACK) ?? {}, key);
     // The name comes last, so nothing can replace it.
     return text === undefined
       ? undefined

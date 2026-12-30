@@ -112,7 +112,7 @@
     margin-top: 0.35em;
     overflow: hidden;
     border-radius: 0.2em;
-    background: rgb(255 255 255 / 0.2);
+    background: color-mix(in srgb, var(--dl-text) 20%, transparent);
   }
 
   .bar span {

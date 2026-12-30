@@ -7,6 +7,7 @@
   import GameGoals from "../components/GameGoals.svelte";
   import GameTitle from "../components/GameTitle.svelte";
   import Icon from "../components/Icon.svelte";
+  import ModPanels from "../components/ModPanels.svelte";
   import PlayButton from "../components/PlayButton.svelte";
   import { api } from "../lib/api";
   import { app } from "../lib/app.svelte";
@@ -176,6 +177,8 @@
 
     <div class="panel wide"><GameGoals {game} /></div>
 
+    <div class="wide mods"><ModPanels place="game" game={game.id} /></div>
+
     <section class="panel wide info">
       <h2>{t("game.info")}</h2>
       <dl class="selectable">
@@ -285,7 +288,7 @@
 
   .back {
     padding-left: 10px;
-    background: rgb(12 12 12 / 0.6);
+    background: color-mix(in srgb, var(--dl-bg) 60%, transparent);
   }
 
   .identity {
@@ -405,6 +408,15 @@
 
   .wide {
     grid-column: 1 / -1;
+  }
+
+  .mods {
+    display: grid;
+    gap: 24px;
+  }
+
+  .mods:empty {
+    display: none;
   }
 
   .info h2 {

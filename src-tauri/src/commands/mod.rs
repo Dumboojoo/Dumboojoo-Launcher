@@ -3,6 +3,7 @@
 pub mod artwork;
 pub mod games;
 pub mod import;
+pub mod mods;
 pub mod playtime;
 pub mod profile;
 pub mod statistics;
@@ -20,7 +21,9 @@ use tauri::{AppHandle, Manager, State};
 use crate::{
     brand,
     errors::{AppError, AppResult, Cause, ErrorCode, redact},
-    logging, platform,
+    logging,
+    mods::{Mods, SAFE_MODE},
+    platform,
     playtime::Tracker,
     settings::{self, Settings},
     state::AppState,
@@ -86,6 +89,11 @@ pub fn startup_check(app: AppHandle, state: AppStateRef) -> AppResult<()> {
         state.with_db(|_| Ok(()))?;
         // Without the measuring, everything else still works.
         if let Err(error) = Tracker::start(&app) {
+            error.log();
+        }
+        // The same goes for mods.
+        let safe_mode = std::env::args().any(|one| one == SAFE_MODE);
+        if let Err(error) = Mods::start(&app, safe_mode) {
             error.log();
         }
         let keys = state.with_db(settings::quick_shortcut)?;

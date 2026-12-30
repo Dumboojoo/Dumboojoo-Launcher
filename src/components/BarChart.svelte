@@ -113,7 +113,7 @@
   }
 
   .column.active {
-    background: rgb(255 255 255 / 0.05);
+    background: color-mix(in srgb, var(--dl-text) 5%, transparent);
   }
 
   .bar {

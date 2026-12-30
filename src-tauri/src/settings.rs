@@ -1,8 +1,9 @@
 use rusqlite::{Connection, OptionalExtension};
-use serde::Serialize;
+use serde::{Serialize, de::DeserializeOwned};
 
 use crate::{
     errors::{AppError, AppResult, Cause, ErrorCode},
+    mods::Approved,
     platform,
 };
 
@@ -12,6 +13,7 @@ const COVER_COLORS: &str = "cover_colors";
 const STEAM_GRID_DB: &str = "steam_grid_db";
 const KEEP_RUNNING: &str = "keep_running";
 const QUICK_SHORTCUT: &str = "quick_shortcut";
+const MODS: &str = "mods";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -63,6 +65,51 @@ const OFF: &str = "off";
 
 fn switch(enabled: bool) -> &'static str {
     if enabled { ON } else { OFF }
+}
+
+/// The mods that are switched on, and what each of them may do.
+pub fn mods(connection: &Connection) -> AppResult<Approved> {
+    read_json(connection, MODS)
+}
+
+pub fn set_mods(connection: &Connection, approved: &Approved) -> AppResult<()> {
+    write_json(connection, MODS, approved)
+}
+
+fn mod_data_key(id: &str) -> String {
+    format!("mod_data:{id}")
+}
+
+/// What a script has stored for itself.
+pub fn mod_data<T: DeserializeOwned + Default>(connection: &Connection, id: &str) -> AppResult<T> {
+    read_json(connection, &mod_data_key(id))
+}
+
+pub fn set_mod_data(connection: &Connection, id: &str, data: &impl Serialize) -> AppResult<()> {
+    write_json(connection, &mod_data_key(id), data)
+}
+
+pub fn delete_mod_data(connection: &Connection, id: &str) -> AppResult<()> {
+    connection.execute("DELETE FROM settings WHERE key = ?1", [mod_data_key(id)])?;
+    Ok(())
+}
+
+/// Something unreadable counts as empty, so that it can never lock the user out.
+fn read_json<T: DeserializeOwned + Default>(connection: &Connection, key: &str) -> AppResult<T> {
+    let text = read(connection, key)?;
+    Ok(text
+        .and_then(|text| {
+            serde_json::from_str(&text)
+                .inspect_err(|error| log::warn!("The setting {key} is unreadable: {error}"))
+                .ok()
+        })
+        .unwrap_or_default())
+}
+
+fn write_json(connection: &Connection, key: &str, value: &impl Serialize) -> AppResult<()> {
+    let text = serde_json::to_string(value)
+        .map_err(|error| AppError::new(ErrorCode::Internal, Cause::Unknown).details(error))?;
+    write(connection, key, &text)
 }
 
 /// The Steam account whose playtimes are imported.
@@ -132,6 +179,28 @@ mod tests {
         assert_eq!(keys(&connection).as_deref(), Some("Alt+F9"));
         set_quick_shortcut(&connection, None).unwrap();
         assert_eq!(keys(&connection), None);
+    }
+
+    #[test]
+    fn remembers_mods_and_their_data() {
+        use crate::mods::{Approval, Permission};
+
+        let connection = db::open_in_memory();
+        assert!(mods(&connection).unwrap().is_empty());
+        let approval = Approval {
+            folder: "a".to_owned(),
+            author: "A".to_owned(),
+            permissions: vec![Permission::Games],
+        };
+        let approved = Approved::from([("a".to_owned(), approval)]);
+        set_mods(&connection, &approved).unwrap();
+        assert_eq!(mods(&connection).unwrap(), approved);
+        set_mod_data(&connection, "a", &vec![1, 2]).unwrap();
+        assert_eq!(mod_data::<Vec<i32>>(&connection, "a").unwrap(), [1, 2]);
+        delete_mod_data(&connection, "a").unwrap();
+        assert!(mod_data::<Vec<i32>>(&connection, "a").unwrap().is_empty());
+        write(&connection, MODS, "{").unwrap();
+        assert!(mods(&connection).unwrap().is_empty());
     }
 
     #[test]

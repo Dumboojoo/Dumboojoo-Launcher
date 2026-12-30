@@ -259,12 +259,12 @@
   }
 
   .other {
-    background: #7a7a7a;
+    background: color-mix(in srgb, var(--dl-text) 47%, var(--dl-bg));
   }
 
   .bar .free,
   .swatch.free {
-    background: rgb(255 255 255 / 0.12);
+    background: color-mix(in srgb, var(--dl-text) 12%, transparent);
   }
 
   dl {

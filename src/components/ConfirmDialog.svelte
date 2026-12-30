@@ -43,7 +43,7 @@
 
   .danger {
     background: var(--dl-danger);
-    color: #2b0a03;
+    color: var(--dl-on-danger);
   }
 
   .danger:hover:not(:disabled) {
