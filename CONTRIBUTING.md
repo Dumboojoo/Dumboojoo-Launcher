@@ -29,6 +29,16 @@ cargo test
 | `src-tauri/src/mods`          | themes, language packs and scripts from users           |
 | `src-tauri/migrations`        | database schema                                         |
 
+## Publishing a version
+
+Only for maintainers. The repository needs the secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+
+1. Set the version in `package.json` (with `npm version --no-git-tag-version`) and `src-tauri/Cargo.toml`.
+2. Describe it in `CHANGELOG.md`, in English and German.
+3. Commit, wait until all tests have passed, then push the tag, for example `v1.2.3`.
+
+GitHub Actions then builds and signs everything, checks the signatures and publishes the release. Installed launchers find it from then on.
+
 ## Rules
 
 - No fixed text in the code. Every text goes into all files in `src/locales`.

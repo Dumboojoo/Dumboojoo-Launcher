@@ -8,6 +8,8 @@ pub mod playtime;
 pub mod profile;
 pub mod statistics;
 pub mod storage;
+pub mod transfer;
+pub mod updates;
 pub mod window;
 
 use std::{
@@ -64,6 +66,8 @@ pub struct AppInfo {
     can_run_as_admin: bool,
     can_set_working_dir: bool,
     can_keep_running: bool,
+    can_update: bool,
+    has_menu_bar: bool,
     game_file_extensions: &'static [&'static str],
 }
 
@@ -78,6 +82,8 @@ pub fn app_info(app: AppHandle) -> AppInfo {
         can_run_as_admin: platform::CAN_RUN_AS_ADMIN,
         can_set_working_dir: platform::CAN_SET_WORKING_DIR,
         can_keep_running: platform::has_tray(),
+        can_update: crate::updates::are_possible(&app),
+        has_menu_bar: platform::HAS_MENU_BAR,
         game_file_extensions: platform::GAME_FILE_EXTENSIONS,
     }
 }
@@ -105,6 +111,12 @@ pub fn startup_check(app: AppHandle, state: AppStateRef) -> AppResult<()> {
 #[tauri::command(async)]
 pub fn get_settings(state: AppStateRef) -> AppResult<Settings> {
     guarded(|| state.with_db(settings::load))
+}
+
+/// Begun and not finished: the next start goes on with the first steps.
+#[tauri::command(async)]
+pub fn set_welcome_open(state: AppStateRef, open: bool) -> AppResult<()> {
+    guarded(|| state.with_db(|db| settings::set_welcome_open(db, open)))
 }
 
 #[tauri::command(async)]

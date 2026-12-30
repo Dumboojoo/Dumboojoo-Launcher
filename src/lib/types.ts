@@ -109,6 +109,10 @@ export interface AppInfo {
   canSetWorkingDir: boolean;
   /** The system can show a symbol for an app without a window. */
   canKeepRunning: boolean;
+  /** Without the key of the project there is nothing to look for. */
+  canUpdate: boolean;
+  /** The menus of an app are at the top of the screen. */
+  hasMenuBar: boolean;
   gameFileExtensions: string[];
 }
 
@@ -117,6 +121,9 @@ export interface Settings {
   coverColors: boolean;
   steamGridDb: boolean;
   keepRunning: boolean;
+  checkUpdates: boolean;
+  /** The first steps were begun, but not finished. */
+  welcomeOpen: boolean;
 }
 
 export const MOD_PERMISSIONS = ["games", "events", "panels", "notifications", "storage"] as const;
@@ -336,4 +343,20 @@ export interface FolderCheck {
   folder: string;
   problem: AppError | null;
   others: string[];
+}
+
+/** A version that is newer than this one. */
+export interface NewVersion {
+  version: string;
+  notes: string;
+  /** Why this copy of the app cannot replace itself. */
+  obstacle: "package" | "wrong_place" | "locked" | null;
+}
+
+/** What a backup says about itself. */
+export interface BackupInfo {
+  version: string;
+  createdAt: number;
+  games: number;
+  playtimeMinutes: number;
 }

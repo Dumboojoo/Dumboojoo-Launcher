@@ -1,6 +1,6 @@
 use std::{
     path::PathBuf,
-    sync::{Mutex, PoisonError, atomic::AtomicBool},
+    sync::{Mutex, PoisonError, RwLock, atomic::AtomicBool},
 };
 
 use rusqlite::Connection;
@@ -15,6 +15,7 @@ use crate::{
     playtime::Tracker,
     shortcut::QuickShortcut,
     tray::Tray,
+    updates::Updates,
 };
 
 pub struct AppState {
@@ -32,10 +33,14 @@ pub struct AppState {
     pub shortcut: QuickShortcut,
     pub tray: Tray,
     pub mods: Mods,
+    pub updates: Updates,
     /// Only one search for missing pictures runs at a time.
     pub artwork_search: Mutex<()>,
     /// Only one search for the sizes of all games runs at a time.
     pub measuring: Mutex<()>,
+    /// Read while a game is being started, written while the library or the app itself is
+    /// replaced. Nobody ever waits for it.
+    pub launches: RwLock<()>,
     connection: Mutex<Option<Connection>>,
 }
 
@@ -44,6 +49,7 @@ impl AppState {
         Self {
             artwork_dir: data_dir.join("artwork"),
             mods: Mods::new(&data_dir),
+            updates: Updates::default(),
             data_dir,
             log_dir,
             tracker: Tracker::default(),
@@ -56,6 +62,7 @@ impl AppState {
             tray: Tray::default(),
             artwork_search: Mutex::new(()),
             measuring: Mutex::new(()),
+            launches: RwLock::new(()),
             connection: Mutex::new(None),
         }
     }
@@ -79,5 +86,17 @@ impl AppState {
             )?,
         };
         work(slot.insert(connection))
+    }
+
+    /// Writes everything down. The next use opens it again.
+    pub fn close_db(&self) {
+        let connection = self
+            .connection
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(Err((_, error))) = connection.map(Connection::close) {
+            log::warn!("The database could not be closed: {error}");
+        }
     }
 }

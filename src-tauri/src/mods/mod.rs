@@ -520,6 +520,11 @@ impl Mods {
         }
     }
 
+    /// Before the app is replaced. Looking for mods again starts them.
+    pub fn stop_scripts(&self) {
+        self.lock().scripts.clear();
+    }
+
     /// The start with mods has worked.
     pub fn ready(&self) {
         // After a failed start it stays until the user wants the mods back.

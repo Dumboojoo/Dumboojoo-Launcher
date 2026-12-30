@@ -1,10 +1,12 @@
 <script lang="ts">
+  import BackupSettings from "../components/BackupSettings.svelte";
   import Icon from "../components/Icon.svelte";
   import Logo from "../components/Logo.svelte";
   import ModSettings from "../components/ModSettings.svelte";
   import OnlineArtwork from "../components/OnlineArtwork.svelte";
   import QuickStart from "../components/QuickStart.svelte";
   import Toggle from "../components/Toggle.svelte";
+  import UpdateSettings from "../components/UpdateSettings.svelte";
   import { api } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { big } from "../lib/big.svelte";
@@ -110,6 +112,18 @@
     <h2>{t("mods.title")}</h2>
     <ModSettings />
   </section>
+
+  <section>
+    <h2>{t("backup.title")}</h2>
+    <BackupSettings />
+  </section>
+
+  {#if app.info?.canUpdate}
+    <section>
+      <h2>{t("updates.settings")}</h2>
+      <UpdateSettings />
+    </section>
+  {/if}
 
   <section>
     <h2>{t("settings.data")}</h2>

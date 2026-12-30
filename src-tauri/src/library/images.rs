@@ -42,6 +42,30 @@ impl<'a> ImageStore<'a> {
         Self { folder }
     }
 
+    pub fn folder(&self) -> &Path {
+        self.folder
+    }
+
+    /// The names of all files a picture can consist of. None if the name was not made here.
+    pub fn parts(name: &str) -> Vec<String> {
+        parse_name(name).map_or_else(Vec::new, |(id, _)| {
+            vec![
+                name.to_owned(),
+                format!("{id}-view.jpg"),
+                format!("{id}-view.png"),
+            ]
+        })
+    }
+
+    /// The files of a picture that are there.
+    pub fn files(&self, name: &str) -> Vec<PathBuf> {
+        Self::parts(name)
+            .into_iter()
+            .map(|part| self.folder.join(part))
+            .filter(|path| path.is_file())
+            .collect()
+    }
+
     /// Copies a picture from another launcher. If it is the one that is already
     /// stored, nothing is copied again.
     pub fn refresh(
@@ -120,18 +144,8 @@ impl<'a> ImageStore<'a> {
 
     /// Removes an image and its smaller copy. Only names made here are accepted.
     pub fn delete(&self, name: &str) {
-        let Some((id, _)) = parse_name(name) else {
-            return;
-        };
-        for file in [
-            name.to_owned(),
-            format!("{id}-view.jpg"),
-            format!("{id}-view.png"),
-        ] {
-            let path = self.folder.join(file);
-            if path.exists()
-                && let Err(error) = fs::remove_file(path)
-            {
+        for path in self.files(name) {
+            if let Err(error) = fs::remove_file(path) {
                 log::warn!("Could not remove an unused image: {error}");
             }
         }

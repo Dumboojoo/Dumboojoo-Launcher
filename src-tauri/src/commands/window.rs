@@ -8,7 +8,7 @@ use super::{AppStateRef, guarded};
 use crate::{
     controller,
     errors::{AppError, AppResult, Cause, ErrorCode},
-    quick, settings, shortcut, show_main_window,
+    menu, platform, quick, settings, shortcut, show_main_window,
     state::AppState,
     tray::Labels,
 };
@@ -95,6 +95,37 @@ pub fn set_tray_labels(app: AppHandle, state: AppStateRef, labels: Labels) -> Ap
         let wanted = state.with_db(settings::load)?.keep_running;
         update_tray(&app, wanted, Some(labels))
     })
+}
+
+/// Sent again whenever the language changes, too. Only macOS has such a menu.
+#[tauri::command(async)]
+pub fn set_menu_labels(app: AppHandle, labels: menu::Labels) -> AppResult<()> {
+    guarded(|| {
+        if !platform::HAS_MENU_BAR {
+            return Ok(());
+        }
+        menu::show(&app, &labels)
+            .map_err(|error| AppError::new(ErrorCode::Internal, Cause::Unknown).details(error))
+    })
+}
+
+/// Everything was put away for an update that did not work.
+pub fn show_again(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let shown = state
+        .with_db(settings::load)
+        .and_then(|settings| update_tray(app, settings.keep_running, None));
+    if let Err(error) = shown {
+        error.log();
+    }
+    show_main_window(app);
+}
+
+/// Windows would show the symbol of an app that has ended until the mouse is over it.
+pub fn hide_tray(app: &AppHandle) {
+    if let Err(error) = update_tray(app, false, None) {
+        error.log();
+    }
 }
 
 /// Symbols may only be changed on the main thread.

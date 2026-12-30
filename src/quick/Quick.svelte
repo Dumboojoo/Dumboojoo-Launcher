@@ -5,6 +5,7 @@
   import Icon from "../components/Icon.svelte";
   import { api, toAppError } from "../lib/api";
   import { errors } from "../lib/errors.svelte";
+  import { missingText } from "../lib/filter";
   import { formatDay } from "../lib/format";
   import { i18n, t } from "../lib/i18n.svelte";
   import { look } from "../lib/look.svelte";
@@ -18,6 +19,8 @@
   let index = $state(0);
   let starting = $state<Game>();
   let input: HTMLInputElement;
+  /** They cannot be started a second time. */
+  let running = $state<number[]>([]);
 
   const found = $derived(quickMatches(games ?? [], search, ROWS));
   const chosen = $derived(found[Math.min(index, found.length - 1)]);
@@ -31,6 +34,7 @@
       await look.load();
       i18n.use((await api.getSettings()).language ?? i18n.suggested());
       games = await api.listGames();
+      running = (await api.runningGames()).map(({ gameId }) => gameId);
     } catch (error) {
       errors.show(error);
     }
@@ -51,7 +55,7 @@
   }
 
   async function start(game: Game | undefined) {
-    if (!game || starting) return;
+    if (!game || starting || running.includes(game.id)) return;
     starting = game;
     try {
       const played = await api.launchGame(game.id);
@@ -130,8 +134,10 @@
         <GameIcon {game} />
         <span class="name">{game.name}</span>
         <span class={game.missing ? "gone" : "dim"}>
-          {#if game.missing}
-            {t("game.missing")}
+          {#if running.includes(game.id)}
+            {t("game.running")}
+          {:else if game.missing}
+            {t(missingText(game))}
           {:else if game.lastPlayedAt}
             {formatDay(game.lastPlayedAt, i18n.locale)}
           {/if}

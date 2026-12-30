@@ -1,6 +1,6 @@
 <script lang="ts">
   import { listen } from "@tauri-apps/api/event";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import Big from "./big/Big.svelte";
   import EmptyLibrary from "./components/EmptyLibrary.svelte";
@@ -12,18 +12,22 @@
   import GoalBanner from "./components/GoalBanner.svelte";
   import ImportDialog from "./components/ImportDialog.svelte";
   import ModDialog from "./components/ModDialog.svelte";
+  import RestoreDialog from "./components/RestoreDialog.svelte";
   import ProfileDialog from "./components/ProfileDialog.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import SizeDialog from "./components/SizeDialog.svelte";
   import TitleBar from "./components/TitleBar.svelte";
+  import TechnicalDetails from "./components/TechnicalDetails.svelte";
   import Toasts from "./components/Toasts.svelte";
-  import { api } from "./lib/api";
+  import UpdateDialog from "./components/UpdateDialog.svelte";
+  import { api, toAppError } from "./lib/api";
   import { dialogs } from "./lib/dialogs.svelte";
   import { app } from "./lib/app.svelte";
+  import { backup } from "./lib/backup.svelte";
   import { big } from "./lib/big.svelte";
   import { controller } from "./lib/controller.svelte";
   import { dice } from "./lib/dice.svelte";
-  import { errors } from "./lib/errors.svelte";
+  import { describeError, errors, technicalDetails } from "./lib/errors.svelte";
   import { goals } from "./lib/goals.svelte";
   import { i18n, t } from "./lib/i18n.svelte";
   import { importer } from "./lib/importer.svelte";
@@ -38,6 +42,7 @@
   import { sizes } from "./lib/sizes.svelte";
   import { theme } from "./lib/theme.svelte";
   import type { AppError, Game } from "./lib/types";
+  import { updates } from "./lib/updates.svelte";
   import GamePage from "./pages/GamePage.svelte";
   import Home from "./pages/Home.svelte";
   import Library from "./pages/Library.svelte";
@@ -47,8 +52,34 @@
   import Storage from "./pages/Storage.svelte";
   import Welcome from "./pages/Welcome.svelte";
 
+  /** The entries of the menu bar, see src-tauri/src/menu.rs. */
+  const MENU = [
+    "about",
+    "services",
+    "hide",
+    "hideOthers",
+    "showAll",
+    "quit",
+    "edit",
+    "undo",
+    "redo",
+    "cut",
+    "copy",
+    "paste",
+    "selectAll",
+    "window",
+    "minimize",
+    "zoom",
+    "fullscreen",
+    "close",
+  ];
+
   let phase = $state<"starting" | "failed" | "welcome" | "ready">("starting");
   let listening = false;
+  /** Why the app could not start. */
+  let failure = $state<AppError>();
+  let resumed = $state(false);
+  let checksUpdates = false;
   const page = $derived(router.page);
   const openGame = $derived(page.name === "game" ? library.game(page.id) : undefined);
 
@@ -65,6 +96,17 @@
   $effect(() => {
     void library.activity;
     if (phase === "ready") void goals.check();
+  });
+
+  $effect(() => {
+    if (phase === "ready") untrack(() => void updates.start(checksUpdates));
+  });
+
+  // The menu bar of macOS needs its words, too.
+  $effect(() => {
+    if (!app.info?.hasMenuBar || phase === "starting") return;
+    const labels = Object.fromEntries(MENU.map((name) => [name, t(`menu.${name}`)]));
+    api.setMenuLabels(labels).catch((error) => errors.show(error));
   });
 
   // The symbol next to the clock belongs to the system, which knows no language files.
@@ -102,7 +144,10 @@
       i18n.use(settings.language ?? i18n.suggested());
       theme.enabled = settings.coverColors;
       await Promise.all([library.load(), profile.load()]);
-      phase = settings.language ? "ready" : "welcome";
+      resumed = settings.language !== null;
+      checksUpdates = settings.checkUpdates;
+      phase = resumed && !settings.welcomeOpen ? "ready" : "welcome";
+      backup.greet();
       void library.checkFiles();
       void library.refreshPlaytimes();
       playing.start().catch((error) => errors.show(error));
@@ -116,11 +161,37 @@
       online.start(settings.steamGridDb).catch((error) => errors.show(error));
     } catch (error) {
       phase = "failed";
+      failure = toAppError(error);
       errors.show(error, () => [
         { label: "actions.retry", run: start },
         { label: "actions.openDataFolder", run: openDataFolder },
       ]);
     }
+  }
+
+  /** From a game to where it was opened. */
+  function goBack(event: Event) {
+    if (page.name !== "game" || dialogs.open || big.open || event.defaultPrevented) return;
+    event.preventDefault();
+    router.back();
+  }
+
+  // The keyboard goes on at the game that was just open.
+  let before: number | undefined;
+  $effect(() => {
+    const left = before;
+    before = page.name === "game" ? page.id : undefined;
+    if (left !== undefined && before === undefined) focusTile(left);
+  });
+
+  /** The list first has to scroll back to where it was, which takes a few pictures. */
+  function focusTile(id: number, tries = 10) {
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const tile = document.querySelector<HTMLElement>(`.view [data-game="${id}"]`);
+      if (tile) tile.focus({ preventScroll: true });
+      else if (tries > 0) focusTile(id, tries - 1);
+    });
   }
 
   function openDataFolder() {
@@ -134,7 +205,18 @@
   });
 </script>
 
-<svelte:window onfocus={() => phase === "ready" && refresh()} />
+<svelte:window
+  onfocus={() => phase === "ready" && refresh()}
+  onkeydown={(event) => {
+    const typing = (event.target as HTMLElement).matches?.("input, textarea, select");
+    if (!typing && (event.key === "Escape" || (event.key === "ArrowLeft" && event.altKey))) {
+      goBack(event);
+    }
+  }}
+  onmouseup={(event) => {
+    if (event.button === 3) goBack(event);
+  }}
+/>
 
 {#if big.open}<Big />{/if}
 
@@ -143,12 +225,19 @@
 
   <div class="content" inert={dialogs.open}>
     {#if phase === "welcome"}
-      <Welcome ondone={() => (phase = "ready")} />
-    {:else if phase === "failed"}
+      <Welcome {resumed} ondone={() => (phase = "ready")} />
+    {:else if phase === "failed" && failure}
+      {const text = $derived(describeError(failure))}
       <div class="failed">
-        <p>{t("errors.codes.DATABASE_OPEN")}</p>
-        <button class="button primary" onclick={start}>{t("actions.retry")}</button>
-        <button class="button" onclick={openDataFolder}>{t("actions.openDataFolder")}</button>
+        <h1>{t("errors.title")}</h1>
+        <p>{text.message} {text.cause ?? ""}</p>
+        <p class="dim">{text.hint}</p>
+        <div class="buttons">
+          <button class="button primary" onclick={start}>{t("actions.retry")}</button>
+          <button class="button" onclick={openDataFolder}>{t("actions.openDataFolder")}</button>
+        </div>
+        <p class="dim">{t("errors.code")}: <span class="selectable">{failure.code}</span></p>
+        <TechnicalDetails text={technicalDetails(failure)} />
       </div>
     {:else if phase === "ready"}
       {#if page.name === "settings"}
@@ -189,6 +278,8 @@
 {#if dice.open && !big.open}<DiceDialog />{/if}
 {#if profile.editing}<ProfileDialog />{/if}
 {#if mods.asking}<ModDialog mod={mods.asking} />{/if}
+{#if backup.asking}<RestoreDialog about={backup.asking.about} />{/if}
+{#if updates.open && updates.found}<UpdateDialog found={updates.found} />{/if}
 {#if sizes.asking}<SizeDialog game={sizes.asking} />{/if}
 <ErrorDialog />
 <GoalBanner />
@@ -224,16 +315,26 @@
   }
 
   .failed {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
     align-content: center;
     gap: 12px;
+    overflow-y: auto;
     height: 100%;
     padding: 0 9vw;
   }
 
+  .failed h1 {
+    font-size: 28px;
+  }
+
   .failed p {
-    flex-basis: 100%;
-    font-size: 20px;
+    max-width: 68ch;
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 12px 0;
   }
 </style>

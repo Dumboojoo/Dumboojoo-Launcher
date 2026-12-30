@@ -195,7 +195,7 @@ impl Library<'_> {
         })
     }
 
-    fn goals(&self) -> AppResult<Vec<Goal>> {
+    pub fn goals(&self) -> AppResult<Vec<Goal>> {
         let mut statement = self.connection.prepare(
             "SELECT id, game_id, name, description, icon, condition, target, unlocked_at
              FROM goals ORDER BY id",

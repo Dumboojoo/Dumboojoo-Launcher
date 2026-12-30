@@ -40,16 +40,38 @@ The games in the pictures are made up.
 - Quick start: a keyboard shortcut opens a small search field from any program. Type a game, press Enter, play
 - Keeps running in the tray or menu bar if you want
 - Mods: themes, more languages and scripts with areas of their own. Scripts run isolated and show you first what they may do. [How to make your own](docs/MODDING.md)
+- Backup: save games, playtimes, collections, goals, profile and pictures in one file, and read it on another computer
+- Updates: looks for a new version on GitHub, shows what is new and only installs it if you agree. Never while a game is running
 - Clear error messages that say what happened and what you can do
 - English and German, switchable at any time
 
-## Planned
-
-Backup and automatic updates.
-
 ## Installation
 
-There is no download yet. The first release will appear under [Releases](https://github.com/Dumboojoo/Dumboojoo-Launcher/releases). It will need macOS 13.3, Windows 10 or a current Linux distribution, or newer.
+Downloads appear under [Releases](https://github.com/Dumboojoo/Dumboojoo-Launcher/releases). You need macOS 13.3, Windows 10 or a current Linux distribution, or newer.
+
+| System                            | File                        |
+| --------------------------------- | --------------------------- |
+| Windows                           | `…_windows-x64-setup.exe`   |
+| Mac with Apple chip (M1 or newer) | `…_macos-apple-silicon.dmg` |
+| Mac with Intel chip               | `…_macos-intel.dmg`         |
+| Linux, any distribution           | `…_linux-x64.AppImage`      |
+| Debian, Ubuntu                    | `…_linux-x64.deb`           |
+
+On macOS, open the file and move the app to Applications. On Linux, allow the AppImage to be run as a program in its properties.
+
+Your system may warn you the first time, see [below](#warnings-when-you-open-a-download).
+
+## Updates
+
+The launcher looks for a new version when it starts and shows what is new. "Update now" installs it, your library stays as it is. You can switch the check off in the settings, or start it there yourself.
+
+Some installations cannot replace themselves, for example the `.deb` package. Then the launcher opens the download page instead.
+
+Updates are signed. A file that was changed on the way is not installed.
+
+## Backup
+
+Under Settings → Backup you save your library in one file. The games themselves, settings, mods and your API key are not part of it. Reading a backup replaces the library you have, which is kept as a backup of its own.
 
 ## Quick start and controllers on Linux
 
@@ -86,7 +108,10 @@ Only do this for files from this repository.
 
 Your library stays on your device. The launcher never changes or deletes game files.
 
-It only goes online if you switch on SteamGridDB in the settings. Then the names or Steam numbers of your games are sent there to find pictures. Your API key is kept in the key store of your system.
+It goes online for two things only:
+
+- **Updates:** after a start it asks GitHub for the newest version. No information about you or your games is sent. You can switch this off.
+- **SteamGridDB**, only if you switch it on. Then the names or Steam numbers of your games are sent there to find pictures. Your API key is kept in the key store of your system.
 
 ## Contributing
 

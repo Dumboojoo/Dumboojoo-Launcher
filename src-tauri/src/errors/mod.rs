@@ -28,6 +28,9 @@ pub enum ErrorCode {
     GameLaunch,
     /// Starting through another launcher, such as Steam.
     GameLaunchLink,
+    /// It was started already.
+    GameAlreadyRunning,
+    LaunchPaused,
     /// Nothing at all could be read from another launcher.
     SourceScan,
     SourceFile,
@@ -58,6 +61,13 @@ pub enum ErrorCode {
     ModChange,
     /// Its script was stopped.
     ModScript,
+    /// Saving the library in a file.
+    BackupExport,
+    /// Reading such a file.
+    BackupImport,
+    /// Asking for a new version.
+    UpdateCheck,
+    UpdateInstall,
     Internal,
 }
 
@@ -127,6 +137,15 @@ pub enum Cause {
     ScriptError,
     ScriptTooSlow,
     ScriptTooBig,
+    BackupInvalid,
+    /// Made by a newer version of the app.
+    BackupTooNew,
+    /// Not possible while a game runs.
+    GameRunning,
+    /// The app is busy with pictures or sizes.
+    StillWorking,
+    /// Its signature is wrong.
+    UpdateUntrusted,
 }
 
 #[derive(Debug, Clone, Serialize)]

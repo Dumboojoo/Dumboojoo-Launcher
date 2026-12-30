@@ -7,6 +7,8 @@ mod legacy;
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
+    sync::{Mutex, PoisonError},
+    time::{Duration, Instant},
 };
 
 use super::{FoundGame, GameSource, LaunchPlan, Request, Scan, SourceId, not_installed};
@@ -88,7 +90,7 @@ impl GameSource for EpicSource {
                 let mut error = not_installed(game, NAME);
                 // The folder is there, so an unreadable list is the real reason.
                 if let Some(problem) = problems.pop()
-                    && self.is_present(game)
+                    && game.install_dir.as_deref().is_some_and(Path::is_dir)
                 {
                     error.cause = problem.cause;
                     error.details = problem.details;
@@ -103,8 +105,42 @@ impl GameSource for EpicSource {
     }
 
     fn is_present(&self, game: &Game) -> bool {
-        game.install_dir.as_deref().is_some_and(Path::is_dir)
+        with_known(|found, complete| is_installed(game, found, complete))
     }
+
+    fn folder_now(&self, game: &Game) -> Option<PathBuf> {
+        with_known(|found, _| listed_folder(game, found).map(Path::to_owned))
+    }
+}
+
+/// The list is the same for all games that are checked in one go. Also says whether all
+/// of it could be read.
+fn with_known<T>(work: impl FnOnce(&[Installation], bool) -> T) -> T {
+    static KNOWN: Mutex<Option<(Instant, Vec<Installation>, bool)>> = Mutex::new(None);
+    let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+    let (_, found, complete) = match known.take() {
+        Some(list) if list.0.elapsed() < Duration::from_secs(5) => known.insert(list),
+        _ => {
+            let mut problems = Vec::new();
+            let found = installations(&platform::epic_folders(), &mut problems);
+            known.insert((Instant::now(), found, problems.is_empty()))
+        }
+    };
+    work(found, *complete)
+}
+
+/// Installing a game again can put it into another folder.
+fn listed_folder<'a>(game: &Game, found: &'a [Installation]) -> Option<&'a Path> {
+    found
+        .iter()
+        .find(|one| one.app == game.source_id && one.folder.is_dir())
+        .map(|one| one.folder.as_path())
+}
+
+/// Uninstalling can leave the folder behind. Only a list that can be read proves it.
+fn is_installed(game: &Game, found: &[Installation], complete: bool) -> bool {
+    listed_folder(game, found).is_some()
+        || (!complete && game.install_dir.as_deref().is_some_and(Path::is_dir))
 }
 
 fn file_error(file: &Path, cause: Cause, details: impl ToString) -> AppError {
@@ -176,6 +212,30 @@ mod tests {
     use super::*;
     use serde_json::json;
     use std::fs;
+
+    #[test]
+    fn a_folder_left_behind_is_no_installed_game() {
+        let fake = Fake::new();
+        let folder = fake.folder("a");
+        fake.item("a", json!({ "InstallLocation": folder }));
+        let library = crate::db::open_in_memory();
+        let library = crate::library::Library::new(&library);
+        let mut game = library
+            .game(crate::library::test_game(&library, "a"))
+            .unwrap();
+        game.install_dir = Some(folder.clone().into());
+        let found = installations(&fake.folders(), &mut Vec::new());
+        assert!(is_installed(&game, &found, true));
+        assert!(!is_installed(&game, &[], true));
+        // The list could not be read, so nobody knows.
+        assert!(is_installed(&game, &[], false));
+        // Installed again somewhere else.
+        game.install_dir = Some(fake.0.path().join("old"));
+        assert!(is_installed(&game, &found, true));
+        assert_eq!(listed_folder(&game, &found), Some(Path::new(&folder)));
+        fs::remove_dir_all(folder).unwrap();
+        assert!(!is_installed(&game, &found, true));
+    }
 
     struct Fake(tempfile::TempDir);
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, pickFile, pickFolder } from "../lib/api";
-  import { describeError, errors } from "../lib/errors.svelte";
+  import { describeError, errors, technicalDetails } from "../lib/errors.svelte";
   import { t } from "../lib/i18n.svelte";
   import { mods } from "../lib/mods.svelte";
   import { toasts } from "../lib/toasts.svelte";
@@ -103,7 +103,7 @@
             <div class="problem">
               <p class="danger"><Icon name="warning" />{text.message} {text.cause ?? ""}</p>
               <p class="dim">{text.hint}</p>
-              {#if mod.problem.details}<TechnicalDetails text={mod.problem.details} />{/if}
+              <TechnicalDetails text={technicalDetails(mod.problem)} />
               {#if mod.status === "stopped"}
                 <button class="button" onclick={() => mods.enable(mod)}>
                   {t("mods.restart")}

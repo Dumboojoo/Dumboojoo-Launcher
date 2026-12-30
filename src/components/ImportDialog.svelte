@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { app } from "../lib/app.svelte";
   import { describeError, technicalDetails } from "../lib/errors.svelte";
   import { formatPlaytime } from "../lib/format";
   import { i18n, t, tCount } from "../lib/i18n.svelte";
@@ -24,13 +23,7 @@
     found.map(({ game, error }) => ({ game, code: error.code, text: describeError(error) })),
   );
 
-  const details = $derived(
-    found
-      .map(({ error }) =>
-        technicalDetails(error, app.info?.version ?? "?", app.info?.platform ?? "unknown"),
-      )
-      .join("\n\n"),
-  );
+  const details = $derived(found.map(({ error }) => technicalDetails(error)).join("\n\n"));
 
   /** The dialog changes while it is open, and the focused element can vanish. */
   function takeLostFocus(element: HTMLElement) {

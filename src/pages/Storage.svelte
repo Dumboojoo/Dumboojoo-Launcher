@@ -2,19 +2,23 @@
   import { onMount } from "svelte";
   import GameIcon from "../components/GameIcon.svelte";
   import Icon from "../components/Icon.svelte";
-  import { api } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { errors } from "../lib/errors.svelte";
   import { formatBytes, formatDay, formatPlaytime } from "../lib/format";
-  import { i18n, t } from "../lib/i18n.svelte";
-  import { library } from "../lib/library.svelte";
+  import { i18n, t, tCount } from "../lib/i18n.svelte";
+  import { library, openLabel } from "../lib/library.svelte";
   import { router } from "../lib/router.svelte";
   import { bySize, isForgotten, needsFolder } from "../lib/sizes";
   import { sizes } from "../lib/sizes.svelte";
-  import type { Drive, Game } from "../lib/types";
+  import type { Drive } from "../lib/types";
 
   const games = $derived(bySize(library.games, i18n.locale));
   const size = (bytes: number) => formatBytes(bytes, i18n.locale, app.info?.platform === "windows");
+
+  /** They count as something else in the bars above. */
+  const unmeasured = $derived(
+    library.games.filter((game) => !game.missing && game.sizeBytes === null).length,
+  );
 
   onMount(() => void sizes.measureAll());
 
@@ -27,14 +31,6 @@
       { key: "other", bytes: used - own },
       { key: "free", bytes: free },
     ];
-  }
-
-  async function openLauncher(game: Game) {
-    try {
-      await api.openInLauncher(game.id);
-    } catch (error) {
-      errors.showWithRetry(error, () => openLauncher(game), game.name);
-    }
   }
 </script>
 
@@ -89,6 +85,8 @@
       {sizes.progress.total > 0
         ? t("storage.measuring", sizes.progress)
         : t("storage.measuringStart")}
+    {:else if unmeasured > 0}
+      {tCount("storage.unmeasured", unmeasured)}
     {/if}
   </p>
 
@@ -162,9 +160,9 @@
               <button
                 class="button"
                 title={game.source === "epic" ? t("storage.openEpicText") : undefined}
-                onclick={() => openLauncher(game)}
+                onclick={() => library.openLauncher(game)}
               >
-                {t(game.source === "steam" ? "storage.openSteam" : "storage.openEpic")}
+                {t(openLabel(game))}
               </button>
             {/if}
           </td>

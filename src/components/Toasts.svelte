@@ -14,7 +14,7 @@
     position: fixed;
     right: 24px;
     bottom: 24px;
-    z-index: 20;
+    z-index: 35;
     display: grid;
     justify-items: end;
     gap: 8px;

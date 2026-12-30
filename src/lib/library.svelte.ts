@@ -18,6 +18,11 @@ function location({ execPath, installDir }: Game): string {
   return `${execPath}|${installDir}`;
 }
 
+/** The text of a button that calls openLauncher. */
+export function openLabel({ source }: Game): string {
+  return source === "steam" ? "storage.openSteam" : "storage.openEpic";
+}
+
 class LibraryStore {
   games = $state<Game[]>([]);
   collections = $state<Collection[]>([]);
@@ -110,6 +115,7 @@ class LibraryStore {
   }
 
   #launchActions(game: Game, error: AppError): ErrorAction[] {
+    if (error.code === "GAME_ALREADY_RUNNING") return [];
     const retry = { label: "actions.retry", run: () => this.launch(game) };
     const relocate = { label: "actions.relocate", run: () => this.relocate(game) };
     const edit = { label: "actions.editGame", run: () => this.edit(this.game(game.id) ?? game) };
@@ -122,7 +128,7 @@ class LibraryStore {
         return game.source === "manual" ? [retry, relocate] : [retry];
       case "not_installed":
         game.missing = true;
-        return [retry];
+        return [{ label: openLabel(game), run: () => this.openLauncher(game) }, retry];
       case "wrong_file_type":
       case "windows_file_elsewhere":
         return [relocate];
@@ -188,6 +194,15 @@ class LibraryStore {
       toasts.show(t("game.removed", { game: game.name }));
     } catch (error) {
       errors.showWithRetry(error, () => this.remove(game), game.name);
+    }
+  }
+
+  /** Shows the game in the launcher it belongs to, to install or uninstall it there. */
+  async openLauncher(game: Game) {
+    try {
+      await api.openInLauncher(game.id);
+    } catch (error) {
+      errors.showWithRetry(error, () => this.openLauncher(game), game.name);
     }
   }
 

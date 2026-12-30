@@ -57,7 +57,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.key === "Escape" && dialogs.isTop(id)) {
+    if (event.key === "Escape" && !event.defaultPrevented && dialogs.isTop(id)) {
       event.preventDefault();
       onclose();
     }

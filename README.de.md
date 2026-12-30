@@ -40,16 +40,38 @@ Die Spiele auf den Bildern sind erfunden.
 - Schnellstart: Ein Tastenkürzel öffnet aus jedem Programm ein kleines Suchfeld. Spiel tippen, Enter, läuft
 - Läuft auf Wunsch im Infobereich oder in der Menüleiste weiter
 - Mods: Themes, weitere Sprachen und Skripte mit eigenen Bereichen. Skripte laufen abgeschottet und zeigen dir vorher, was sie dürfen. [Anleitung zum Selberbauen](docs/MODDING.md) (auf Englisch)
+- Sicherung: Spiele, Spielzeiten, Sammlungen, Erfolge, Profil und Bilder in einer Datei speichern und auf einem anderen Computer einlesen
+- Updates: sucht bei GitHub nach einer neuen Version, zeigt, was neu ist, und installiert sie nur, wenn du zustimmst. Nie, während ein Spiel läuft
 - Klare Fehlermeldungen, die sagen, was passiert ist und was du tun kannst
 - Deutsch und Englisch, jederzeit umschaltbar
 
-## Geplant
-
-Sicherung und automatische Updates.
-
 ## Installation
 
-Es gibt noch keinen Download. Die erste Version erscheint unter [Releases](https://github.com/Dumboojoo/Dumboojoo-Launcher/releases). Sie braucht mindestens macOS 13.3, Windows 10 oder eine aktuelle Linux-Distribution.
+Downloads erscheinen unter [Releases](https://github.com/Dumboojoo/Dumboojoo-Launcher/releases). Du brauchst mindestens macOS 13.3, Windows 10 oder eine aktuelle Linux-Distribution.
+
+| System                             | Datei                       |
+| ---------------------------------- | --------------------------- |
+| Windows                            | `…_windows-x64-setup.exe`   |
+| Mac mit Apple-Chip (M1 oder neuer) | `…_macos-apple-silicon.dmg` |
+| Mac mit Intel-Chip                 | `…_macos-intel.dmg`         |
+| Linux, jede Distribution           | `…_linux-x64.AppImage`      |
+| Debian, Ubuntu                     | `…_linux-x64.deb`           |
+
+Unter macOS öffnest du die Datei und ziehst die App in den Ordner „Programme“. Unter Linux erlaubst du beim AppImage in den Eigenschaften das Ausführen als Programm.
+
+Beim ersten Mal kann dein System warnen, siehe [unten](#warnungen-beim-öffnen-eines-downloads).
+
+## Updates
+
+Beim Start sucht der Launcher nach einer neuen Version und zeigt, was neu ist. „Jetzt aktualisieren“ installiert sie, deine Bibliothek bleibt dabei, wie sie ist. In den Einstellungen kannst du die Suche abschalten oder selbst starten.
+
+Manche Installationen können sich nicht selbst ersetzen, zum Beispiel das `.deb`-Paket. Dann öffnet der Launcher stattdessen die Download-Seite.
+
+Updates sind signiert. Eine unterwegs veränderte Datei wird nicht installiert.
+
+## Sicherung
+
+Unter Einstellungen → Sicherung speicherst du deine Bibliothek in einer Datei. Die Spiele selbst, Einstellungen, Mods und dein API-Key sind nicht dabei. Beim Einlesen wird deine jetzige Bibliothek ersetzt und vorher als eigene Sicherung aufgehoben.
 
 ## Schnellstart und Controller unter Linux
 
@@ -86,7 +108,10 @@ Mach das nur bei Dateien aus diesem Repository.
 
 Deine Bibliothek bleibt auf deinem Gerät. Der Launcher verändert oder löscht niemals Spieldateien.
 
-Ins Internet geht er nur, wenn du SteamGridDB in den Einstellungen einschaltest. Dann werden die Namen oder Steam-Nummern deiner Spiele dorthin geschickt, um Bilder zu finden. Dein API-Key liegt im Schlüsselspeicher deines Systems.
+Ins Internet geht er nur für zwei Dinge:
+
+- **Updates:** Nach dem Start fragt er GitHub nach der neuesten Version. Dabei wird nichts über dich oder deine Spiele verschickt. Das kannst du abschalten.
+- **SteamGridDB**, nur wenn du es einschaltest. Dann werden die Namen oder Steam-Nummern deiner Spiele dorthin geschickt, um Bilder zu finden. Dein API-Key liegt im Schlüsselspeicher deines Systems.
 
 ## Mitmachen
 

@@ -54,6 +54,11 @@ pub fn open(database: &Path, backups: &Path) -> AppResult<Connection> {
     Ok(connection)
 }
 
+/// Writes a checked copy of the whole database. `target` must not exist.
+pub fn snapshot(connection: &Connection, target: &Path) -> AppResult<()> {
+    backup::copy(connection, target)
+}
+
 fn migrate(connection: &mut Connection, backups: &Path) -> AppResult<()> {
     let current: usize = connection
         .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))

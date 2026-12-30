@@ -8,6 +8,7 @@ mod errors;
 mod history;
 mod library;
 mod logging;
+mod menu;
 mod mods;
 mod platform;
 mod playtime;
@@ -17,7 +18,9 @@ mod shortcut;
 mod sources;
 mod state;
 mod storage;
+mod transfer;
 mod tray;
+mod updates;
 
 use std::{error::Error, path::PathBuf, sync::atomic::Ordering};
 
@@ -60,6 +63,7 @@ pub fn run() {
     }
     let result = builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol(
             artwork_protocol::SCHEME,
             artwork_protocol::handle,
@@ -78,6 +82,7 @@ pub fn run() {
             commands::startup_check,
             commands::get_settings,
             commands::set_language,
+            commands::set_welcome_open,
             commands::games::list_games,
             commands::games::check_game_files,
             commands::games::inspect_game_file,
@@ -152,6 +157,17 @@ pub fn run() {
             commands::mods::open_mod_guide,
             commands::mods::show_mod_panels,
             commands::mods::click_mod_button,
+            commands::transfer::export_library,
+            commands::transfer::inspect_backup,
+            commands::transfer::import_library,
+            commands::transfer::open_backups_folder,
+            commands::updates::check_for_update,
+            commands::updates::install_update,
+            commands::updates::stop_update,
+            commands::updates::finished_update,
+            commands::updates::set_check_updates,
+            commands::updates::open_download_page,
+            commands::window::set_menu_labels,
             commands::report_frontend_error,
         ])
         .build(tauri::generate_context!());
@@ -164,6 +180,7 @@ pub fn run() {
                     state.mods.closed();
                 }
             }
+            RunEvent::ExitRequested { api, .. } if is_installing(app) => api.prevent_exit(),
             // A click on the symbol in the Dock.
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => show_main_window(app),
@@ -204,7 +221,9 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
         app.package_info().version,
         platform::NAME
     );
-    app.manage(AppState::new(data_dir(app)?, app.path().app_log_dir()?));
+    let data = data_dir(app)?;
+    transfer::clean(&data);
+    app.manage(AppState::new(data, app.path().app_log_dir()?));
 
     let builder = new_window(app.handle(), MAIN_WINDOW)
         .inner_size(1280.0, 800.0)
@@ -252,7 +271,9 @@ fn on_window_event(window: &Window, event: &WindowEvent) {
             }
         }
         (MAIN_WINDOW, WindowEvent::CloseRequested { api, .. }) => {
-            if tray::is_shown(app) {
+            if is_installing(app) {
+                api.prevent_close();
+            } else if tray::is_shown(app) {
                 api.prevent_close();
                 close_to_background(window);
             } else {
@@ -264,6 +285,12 @@ fn on_window_event(window: &Window, event: &WindowEvent) {
         (quick::WINDOW, WindowEvent::Focused(false)) => quick::hide(app),
         _ => {}
     }
+}
+
+/// Ending now could leave half an app behind. It only takes a moment.
+fn is_installing(app: &AppHandle) -> bool {
+    app.try_state::<AppState>()
+        .is_some_and(|state| state.updates.is_installing())
 }
 
 fn close_to_background(window: &Window) {

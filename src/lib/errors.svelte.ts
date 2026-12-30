@@ -1,4 +1,5 @@
 import { toAppError } from "./api";
+import { app } from "./app.svelte";
 import { i18n, t } from "./i18n.svelte";
 import type { AppError } from "./types";
 
@@ -70,7 +71,8 @@ export function describeError(error: AppError): ErrorText {
 }
 
 /** Text for the "Copy" button. Contains no names or paths beyond the technical details. */
-export function technicalDetails(error: AppError, version: string, platform: string): string {
+export function technicalDetails(error: AppError): string {
+  const { version = "?", platform = "unknown" } = app.info ?? {};
   const lines = [`${error.code} / ${error.cause}`, `v${version} (${platform})`];
   if (error.details) lines.push(error.details);
   return lines.join("\n");

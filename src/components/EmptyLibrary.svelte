@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { backup } from "../lib/backup.svelte";
   import { t } from "../lib/i18n.svelte";
   import AddOptions from "./AddOptions.svelte";
 </script>
@@ -7,6 +8,9 @@
   <h1>{t("home.empty")}</h1>
   <p class="dim">{t("home.emptyText")}</p>
   <div class="options"><AddOptions /></div>
+  <button class="button" disabled={!!backup.busy} onclick={() => backup.choose()}>
+    {t("backup.restore")}
+  </button>
 </main>
 
 <style>

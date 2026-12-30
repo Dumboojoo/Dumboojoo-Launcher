@@ -6,7 +6,7 @@
   import PlayButton from "../components/PlayButton.svelte";
   import ScrollGrid from "../components/ScrollGrid.svelte";
   import { dice } from "../lib/dice.svelte";
-  import { recentGames, selectGames, type Scope, type SortKey } from "../lib/filter";
+  import { missingText, recentGames, selectGames, type Scope, type SortKey } from "../lib/filter";
   import { formatDay } from "../lib/format";
   import { i18n, t, tCount } from "../lib/i18n.svelte";
   import { library } from "../lib/library.svelte";
@@ -112,6 +112,7 @@
     {#snippet children(game)}
       <button
         class={["tile", game.missing && "missing"]}
+        data-game={game.id}
         onclick={() => router.go({ name: "game", id: game.id })}
       >
         <Cover {game} />
@@ -119,7 +120,7 @@
           <span>{game.name}</span>
           {#if game.missing}
             <Icon name="warning" size={15} />
-            <span class="visually-hidden">{t("game.missing")}</span>
+            <span class="visually-hidden">{t(missingText(game))}</span>
           {:else if game.favorite}
             <Icon name="star" size={15} filled />
             <span class="visually-hidden">{t("library.favorites")}</span>

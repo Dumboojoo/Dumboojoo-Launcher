@@ -364,6 +364,22 @@ impl Library<'_> {
         Ok(())
     }
 
+    /// Another launcher keeps the game in another folder now. Its size has to be measured
+    /// again, and its programs are recognised there.
+    pub fn set_moved(&self, checked: &Game, folder: &Path) -> AppResult<()> {
+        self.connection.execute(
+            "UPDATE games SET install_dir = ?2, size_folder = NULL, size_bytes = NULL,
+                              size_measured_at = NULL, size_partial = 0
+             WHERE id = ?1 AND install_dir IS ?3",
+            params![
+                checked.id,
+                to_text(folder),
+                checked.install_dir.as_deref().map(to_text),
+            ],
+        )?;
+        Ok(())
+    }
+
     pub fn mark_played(&self, id: i64) -> AppResult<Game> {
         self.set(
             id,
@@ -460,6 +476,23 @@ fn custom_name(typed: &str, source_name: &str) -> AppResult<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn follows_a_game_that_another_launcher_has_moved() {
+        let db = crate::db::open_in_memory();
+        let library = Library::new(&db);
+        let id = super::super::test_game(&library, "a");
+        db.execute("UPDATE games SET install_dir = 'old', size_bytes = 5", [])
+            .unwrap();
+        let checked = library.game(id).unwrap();
+        library.set_moved(&checked, Path::new("new")).unwrap();
+        let game = library.game(id).unwrap();
+        assert_eq!(game.install_dir.as_deref(), Some(Path::new("new")));
+        assert_eq!(game.size_bytes, None);
+        // Imported again in the meantime.
+        library.set_moved(&checked, Path::new("other")).unwrap();
+        assert_eq!(library.game(id).unwrap().install_dir, game.install_dir);
+    }
     use crate::db;
 
     fn found(key: &str) -> FoundGame {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import Achievements from "../components/Achievements.svelte";
   import Backdrop from "../components/Backdrop.svelte";
   import CollectionsDialog from "../components/CollectionsDialog.svelte";
@@ -15,7 +16,7 @@
   import { formatBytes, formatDate, formatDay, formatPlaytime } from "../lib/format";
   import { i18n, t } from "../lib/i18n.svelte";
   import { importer } from "../lib/importer.svelte";
-  import { library } from "../lib/library.svelte";
+  import { library, openLabel } from "../lib/library.svelte";
   import { playing } from "../lib/playing.svelte";
   import { router } from "../lib/router.svelte";
   import { sizes } from "../lib/sizes.svelte";
@@ -47,6 +48,13 @@
       : formatBytes(game.sizeBytes, i18n.locale, app.info?.platform === "windows"),
   );
 
+  /** What was clicked is gone, so the keyboard goes on here. */
+  function takeFocus(element: HTMLElement) {
+    void tick().then(() => {
+      if (document.activeElement === document.body) element.focus({ preventScroll: true });
+    });
+  }
+
   async function stopMeasuring() {
     try {
       await api.stopMeasuring(game.id);
@@ -61,7 +69,7 @@
 
   <div class="layout">
     <header>
-      <button class="button back" onclick={() => router.back()}>
+      <button class="button back" {@attach takeFocus} onclick={() => router.back()}>
         <Icon name="back" size={18} />{t("actions.back")}
       </button>
       <div class="identity">
@@ -83,7 +91,10 @@
               launcher: t(`game.sources.${launcher}`),
             })}
           </p>
-          <button class="button primary large" onclick={() => importer.start(launcher)}>
+          <button class="button primary large" onclick={() => library.openLauncher(game)}>
+            {t(openLabel(game))}
+          </button>
+          <button class="button" onclick={() => importer.start(launcher)}>
             <Icon name="import" />{t("actions.importAgain")}
           </button>
         {:else}

@@ -6,17 +6,15 @@
   import ModPanels from "../components/ModPanels.svelte";
   import PlayButton from "../components/PlayButton.svelte";
   import { dice } from "../lib/dice.svelte";
-  import { recentGames } from "../lib/filter";
+  import { missingText, recentGames } from "../lib/filter";
   import { formatDay, formatPlaytime } from "../lib/format";
   import { i18n, t } from "../lib/i18n.svelte";
-  import { importer } from "../lib/importer.svelte";
-  import { library } from "../lib/library.svelte";
+  import { library, openLabel } from "../lib/library.svelte";
   import { sidewaysWheel } from "../lib/wheel";
   import { router } from "../lib/router.svelte";
 
   const row = $derived(recentGames(library.games, 12));
   const selected = $derived(library.game(library.selectedId) ?? row[0]);
-  const launcher = $derived(selected && selected.source !== "manual" ? selected.source : undefined);
   const played = $derived(row.filter((game) => game.lastPlayedAt !== null).length);
   const rowTitle = $derived(
     played === 0 ? "home.newlyAdded" : played < row.length ? "home.recentAndNew" : "home.recent",
@@ -41,7 +39,7 @@
       <GameTitle game={selected} tag="h1" />
       <p>
         {#if selected.missing}
-          <span class="missing"><Icon name="warning" size={18} />{t("game.missing")}</span>
+          <span class="missing"><Icon name="warning" size={18} />{t(missingText(selected))}</span>
         {:else if selected.lastPlayedAt}
           {t("game.lastPlayed")}: {formatDay(selected.lastPlayedAt, i18n.locale)}
         {:else}
@@ -54,9 +52,9 @@
         {/if}
       </p>
       <div class="actions">
-        {#if selected.missing && launcher}
-          <button class="button primary large" onclick={() => importer.start(launcher)}>
-            <Icon name="import" />{t("actions.importAgain")}
+        {#if selected.missing && selected.source !== "manual"}
+          <button class="button primary large" onclick={() => library.openLauncher(selected)}>
+            {t(openLabel(selected))}
           </button>
         {:else if selected.missing}
           <button class="button primary large" onclick={() => library.relocate(selected)}>
@@ -83,6 +81,7 @@
         {#each row as game (game.id)}
           <li>
             <button
+              data-game={game.id}
               aria-label={game.name}
               aria-pressed={game.id === selected.id}
               class={{ faded: game.missing }}
@@ -150,6 +149,7 @@
 
   .missing {
     display: inline-flex;
+    vertical-align: bottom;
     align-items: center;
     gap: 6px;
     color: var(--dl-danger);

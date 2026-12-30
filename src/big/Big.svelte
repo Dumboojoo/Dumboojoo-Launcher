@@ -10,7 +10,7 @@
   import { controller } from "../lib/controller.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
   import { dice } from "../lib/dice.svelte";
-  import { recentGames, selectGames, type Scope } from "../lib/filter";
+  import { missingText, recentGames, selectGames, type Scope } from "../lib/filter";
   import { isDirection, nearest, type Direction } from "../lib/focus";
   import { formatDay } from "../lib/format";
   import { i18n, t } from "../lib/i18n.svelte";
@@ -302,7 +302,7 @@
       <p class="caption">
         {#if big.game}
           {big.game.name}
-          {#if big.game.missing}<span class="gone">{t("game.missing")}</span>{/if}
+          {#if big.game.missing}<span class="gone">{t(missingText(big.game))}</span>{/if}
         {/if}
       </p>
     {:else}
@@ -312,7 +312,7 @@
             <GameTitle game={shown} tag="h1" />
             <p>
               {#if shown.missing}
-                <span class="gone"><Icon name="warning" size={24} />{t("game.missing")}</span>
+                <span class="gone"><Icon name="warning" size={24} />{t(missingText(shown))}</span>
               {:else if library.launching === shown.id}
                 {t("game.starting", { game: shown.name })}
               {:else if shown.lastPlayedAt}

@@ -49,6 +49,7 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2-zli
 # small. On Linux it would tie the app to one version of OpenSSL.
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "native-tls", "system-proxy"] }
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy"] }
 
 # Reads controllers. On Windows the browser inside the window does that.
 [target.'cfg(not(windows))'.dependencies]
@@ -71,6 +72,7 @@ libc = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls", "system-proxy"] }
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["rustls-tls", "system-proxy"] }
 shell-words = "1"
 # Asks the desktop whether it shows tray symbols. Already part of keyring.
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }

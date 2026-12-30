@@ -149,6 +149,11 @@ pub trait GameSource: Sync {
     /// Whether the game's files are still where they were.
     fn is_present(&self, game: &Game) -> bool;
 
+    /// Where another launcher keeps the game now, if it was moved there.
+    fn folder_now(&self, _game: &Game) -> Option<PathBuf> {
+        None
+    }
+
     /// Current playtimes by `source_id`, for sources that count them.
     fn stats(&self, _account: Option<&str>) -> AppResult<Option<HashMap<String, Stats>>> {
         Ok(None)

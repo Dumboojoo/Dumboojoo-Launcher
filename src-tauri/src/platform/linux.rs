@@ -17,6 +17,8 @@ use super::{
 };
 use crate::errors::Cause;
 
+/// Whether the menus of an app are at the top of the screen.
+pub const HAS_MENU_BAR: bool = false;
 pub const NAME: &str = "linux";
 /// Programs on Linux usually have no extension, so every file can be chosen.
 pub const GAME_FILE_EXTENSIONS: &[&str] = &[];
@@ -35,6 +37,20 @@ pub fn has_global_shortcuts() -> bool {
     env::var_os("WAYLAND_DISPLAY").is_none()
         && env::var("XDG_SESSION_TYPE").map_or(true, |kind| kind != "wayland")
         && env::var_os("DISPLAY").is_some()
+}
+
+pub fn update_obstacle() -> Option<crate::updates::Obstacle> {
+    use crate::updates::{Obstacle, is_writable};
+    if tauri::utils::platform::bundle_type() != Some(tauri::utils::config::BundleType::AppImage) {
+        return Some(Obstacle::Package);
+    }
+    let Some(file) = std::env::var_os("APPIMAGE").map(PathBuf::from) else {
+        return Some(Obstacle::Package);
+    };
+    match file.parent() {
+        Some(folder) if is_writable(folder) => None,
+        _ => Some(Obstacle::Locked),
+    }
 }
 
 /// Some desktops, such as GNOME, only show tray symbols with an extension.

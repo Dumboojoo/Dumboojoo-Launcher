@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { app } from "../lib/app.svelte";
   import { big } from "../lib/big.svelte";
   import { describeError, errors, technicalDetails, type ErrorAction } from "../lib/errors.svelte";
   import { t, tCount } from "../lib/i18n.svelte";
@@ -13,10 +12,7 @@
   const actions = $derived(
     (shown?.actions ?? []).filter(({ label }) => !big.open || WITH_CONTROLLER.includes(label)),
   );
-  const details = $derived(
-    shown &&
-      technicalDetails(shown.error, app.info?.version ?? "?", app.info?.platform ?? "unknown"),
-  );
+  const details = $derived(shown && technicalDetails(shown.error));
 
   function run(action: ErrorAction) {
     close();

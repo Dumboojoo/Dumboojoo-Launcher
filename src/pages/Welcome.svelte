@@ -11,15 +11,18 @@
   import { profile } from "../lib/profile.svelte";
   import type { PictureChange } from "../lib/types";
 
-  let { ondone }: { ondone: () => void } = $props();
+  let { resumed, ondone }: { resumed: boolean; ondone: () => void } = $props();
 
-  let step = $state<"language" | "profile" | "game">("language");
-  let name = $state("");
+  // Closed in the middle of it: the language is known already.
+  // svelte-ignore state_referenced_locally
+  let step = $state<"language" | "profile" | "game">(resumed ? "profile" : "language");
+  let name = $state(profile.data.name);
   let avatar = $state<PictureChange | null>(null);
   let saving = $state(false);
 
   async function saveLanguage() {
     try {
+      await api.setWelcomeOpen(true);
       await api.setLanguage(i18n.locale);
       step = "profile";
     } catch (error) {
@@ -33,6 +36,7 @@
     saving = true;
     try {
       await profile.save({ ...$state.snapshot(profile.data), name, avatar, banner: null });
+      avatar = null;
       step = "game";
     } catch (error) {
       errors.show(error, () => [{ label: "actions.retry", run: () => saveProfile() }]);
@@ -43,9 +47,21 @@
 
   // Adding the first game ends the welcome.
   $effect(() => {
-    if (library.games.length > 0) ondone();
+    if (library.games.length > 0) finish();
   });
+
+  function finish() {
+    // If that fails, the steps show up once more. Nothing gets lost.
+    api.setWelcomeOpen(false).catch((error) => errors.show(error));
+    ondone();
+  }
 </script>
+
+{#snippet back(to: typeof step)}
+  <button class="back dim" onclick={() => (step = to)}>
+    <Icon name="back" size={18} />{t("actions.back")}
+  </button>
+{/snippet}
 
 <main>
   <div class="brand">
@@ -73,6 +89,7 @@
     </section>
   {:else if step === "profile"}
     <section>
+      {@render back("language")}
       <h1>{t("welcome.profile")}</h1>
       <p class="dim">{t("welcome.profileText")}</p>
       <form onsubmit={saveProfile}>
@@ -84,7 +101,7 @@
           placeholder={t("profile.name")}
           aria-label={t("profile.name")}
         />
-        <ProfilePicture kind="avatar" stored={null} {name} bind:change={avatar} />
+        <ProfilePicture kind="avatar" stored={profile.data.avatar} {name} bind:change={avatar} />
         <div class="buttons">
           <button class="button primary large" disabled={saving}>{t("welcome.continue")}</button>
           <button type="button" class="button large" onclick={() => (step = "game")}>
@@ -95,10 +112,11 @@
     </section>
   {:else}
     <section>
+      {@render back("profile")}
       <h1>{t("welcome.firstGame")}</h1>
       <p class="dim">{t("welcome.firstGameText")}</p>
       <div class="actions"><AddOptions /></div>
-      <button class="button large" onclick={ondone}>{t("welcome.later")}</button>
+      <button class="button large" onclick={finish}>{t("welcome.later")}</button>
     </section>
   {/if}
 </main>
@@ -126,6 +144,17 @@
   h1 {
     font-size: 30px;
     margin-bottom: 8px;
+  }
+
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .back:hover {
+    color: var(--dl-text);
   }
 
   .languages {

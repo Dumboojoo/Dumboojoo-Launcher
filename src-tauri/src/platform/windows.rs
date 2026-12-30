@@ -34,6 +34,8 @@ use crate::errors::Cause;
 
 const CREATE_NEW_CONSOLE: u32 = 0x10;
 
+/// Whether the menus of an app are at the top of the screen.
+pub const HAS_MENU_BAR: bool = false;
 pub const NAME: &str = "windows";
 pub const GAME_FILE_EXTENSIONS: &[&str] = &["exe"];
 pub const CAN_RUN_AS_ADMIN: bool = true;
@@ -47,6 +49,15 @@ pub const READS_COMMANDS: bool = false;
 /// The number of the Steam game that is running. Only right while Steam runs.
 pub fn has_global_shortcuts() -> bool {
     true
+}
+
+pub fn update_obstacle() -> Option<crate::updates::Obstacle> {
+    use crate::updates::Obstacle;
+    // Only the installer can replace an installed app.
+    match tauri::utils::platform::bundle_type() {
+        Some(tauri::utils::config::BundleType::Nsis) => None,
+        _ => Some(Obstacle::Package),
+    }
 }
 
 pub fn has_tray() -> bool {

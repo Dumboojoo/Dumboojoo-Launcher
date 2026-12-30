@@ -1,6 +1,7 @@
 import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
+  BackupInfo,
   Achievements,
   AppError,
   AppInfo,
@@ -22,6 +23,7 @@ import type {
   ModList,
   ModPermission,
   ModPlace,
+  NewVersion,
   PictureKind,
   Profile,
   ProfileForm,
@@ -41,6 +43,7 @@ export const api = {
   startupCheck: () => invoke<void>("startup_check"),
   getSettings: () => invoke<Settings>("get_settings"),
   setLanguage: (language: string) => invoke<void>("set_language", { language }),
+  setWelcomeOpen: (open: boolean) => invoke<void>("set_welcome_open", { open }),
   setCoverColors: (enabled: boolean) => invoke<void>("set_cover_colors", { enabled }),
   listGames: () => invoke<Game[]>("list_games"),
   checkGameFiles: () => invoke<number[]>("check_game_files"),
@@ -137,6 +140,24 @@ export const api = {
   showModPanels: (place: ModPlace | null, game: number | null) =>
     invoke<void>("show_mod_panels", { place, game }),
   clickModButton: (id: string, action: number) => invoke<void>("click_mod_button", { id, action }),
+  exportLibrary: (path: string) => invoke<BackupInfo>("export_library", { path }),
+  /** Looks into a backup without changing anything. */
+  inspectBackup: (path: string) => invoke<BackupInfo>("inspect_backup", { path }),
+  importLibrary: (path: string) => invoke<void>("import_library", { path }),
+  openBackupsFolder: () => invoke<void>("open_backups_folder"),
+  /** `null` if this is the newest version. */
+  checkForUpdate: () => invoke<NewVersion | null>("check_for_update"),
+  /** Ends the app if it works. `false` if it was stopped. */
+  installUpdate: (progress: (progress: { done: number; total: number | null }) => void) => {
+    const onProgress = new Channel<{ done: number; total: number | null }>(progress);
+    return invoke<boolean>("install_update", { onProgress });
+  },
+  stopUpdate: () => invoke<void>("stop_update"),
+  /** The version an update has just brought, only once. */
+  finishedUpdate: () => invoke<string | null>("finished_update"),
+  setCheckUpdates: (enabled: boolean) => invoke<void>("set_check_updates", { enabled }),
+  openDownloadPage: () => invoke<void>("open_download_page"),
+  setMenuLabels: (labels: Record<string, string>) => invoke<void>("set_menu_labels", { labels }),
   openLogFile: () => invoke<void>("open_log_file"),
   openDataFolder: () => invoke<void>("open_data_folder"),
   openRepository: () => invoke<void>("open_repository"),
@@ -161,6 +182,15 @@ export function themeUrl(kind: "background" | "font", stamp: string): string {
 export function pickFile(title: string, filterName: string, extensions: string[]) {
   const filters = extensions.length > 0 ? [{ name: filterName, extensions }] : [];
   return open({ title, filters, multiple: false, directory: false });
+}
+
+export function pickBackup(title: string, filterName: string) {
+  return pickFile(title, filterName, ["zip"]);
+}
+
+/** Asks where to save. The system itself warns before a file is replaced. */
+export function saveBackup(title: string, filterName: string, defaultPath: string) {
+  return save({ title, defaultPath, filters: [{ name: filterName, extensions: ["zip"] }] });
 }
 
 export function pickFolder(title: string) {

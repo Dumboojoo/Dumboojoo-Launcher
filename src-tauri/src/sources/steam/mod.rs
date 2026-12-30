@@ -68,7 +68,11 @@ impl GameSource for SteamSource {
             })
             .map(|steamapps| steamapps.join(manifest_name(&game.source_id)));
         let unchanged = folder.is_dir() && manifest.is_none_or(|file| file.is_file());
-        unchanged || moved_to(&platform::steam_folders(), &game.source_id)
+        unchanged || self.folder_now(game).is_some()
+    }
+
+    fn folder_now(&self, game: &Game) -> Option<PathBuf> {
+        moved_to(&platform::steam_folders(), &game.source_id)
     }
 
     fn stats(&self, account: Option<&str>) -> AppResult<Option<HashMap<String, Stats>>> {
@@ -92,16 +96,16 @@ impl GameSource for SteamSource {
 }
 
 /// Steam can move a game to another library, and nobody tells this launcher.
-fn moved_to(roots: &[PathBuf], app: &str) -> bool {
+fn moved_to(roots: &[PathBuf], app: &str) -> Option<PathBuf> {
     let mut ignored = Vec::new();
     roots
         .iter()
         .flat_map(|root| libraries(root, &mut ignored))
-        .any(|steamapps| {
-            matches!(
-                read_manifest(&steamapps.join(manifest_name(app)), &steamapps),
-                Ok(Some(_))
-            )
+        .find_map(|steamapps| {
+            read_manifest(&steamapps.join(manifest_name(app)), &steamapps)
+                .ok()
+                .flatten()?
+                .install_dir
         })
 }
 
@@ -556,9 +560,10 @@ mod tests {
     #[test]
     fn finds_a_game_that_moved_to_another_library() {
         let fake = Fake::new();
-        assert!(!moved_to(&[fake.root()], "10"));
+        assert_eq!(moved_to(&[fake.root()], "10"), None);
         fake.game("Steam", 10, "Alpha", 4);
-        assert!(moved_to(&[fake.root()], "10"));
+        let folder = moved_to(&[fake.root()], "10").unwrap();
+        assert!(folder.ends_with("steamapps/common/Folder 10"));
     }
 
     #[test]

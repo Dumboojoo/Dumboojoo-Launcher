@@ -14,6 +14,8 @@ use super::{
 };
 use crate::errors::Cause;
 
+/// Whether the menus of an app are at the top of the screen.
+pub const HAS_MENU_BAR: bool = true;
 pub const NAME: &str = "macos";
 /// Windows programs can be chosen too, so that the launcher can explain why they do not run.
 pub const GAME_FILE_EXTENSIONS: &[&str] = &["app", "exe"];
@@ -28,6 +30,25 @@ pub const READS_COMMANDS: bool = false;
 
 pub fn has_global_shortcuts() -> bool {
     true
+}
+
+pub fn update_obstacle() -> Option<crate::updates::Obstacle> {
+    use crate::updates::{Obstacle, is_writable};
+    let program = std::env::current_exe().ok()?;
+    let place = program.to_string_lossy();
+    // macOS moves an app from the internet to a secret place until the user has moved it.
+    if place.contains("/AppTranslocation/") {
+        return Some(Obstacle::WrongPlace);
+    }
+    let Some(bundle) = program.ancestors().find(|one| has_extension(one, "app")) else {
+        return Some(Obstacle::Package);
+    };
+    match bundle.parent() {
+        Some(folder) if is_writable(folder) => None,
+        // The downloaded image cannot be changed, unlike another drive with apps on it.
+        _ if place.starts_with("/Volumes/") => Some(Obstacle::WrongPlace),
+        _ => Some(Obstacle::Locked),
+    }
 }
 
 pub fn has_tray() -> bool {

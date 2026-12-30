@@ -1,6 +1,8 @@
 import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
+import { t } from "./i18n.svelte";
 import { library } from "./library.svelte";
+import { toasts } from "./toasts.svelte";
 import type { Game, Running } from "./types";
 
 const TICK = 20_000;
@@ -14,6 +16,10 @@ class PlayingStore {
     await listen<{ running: Running[]; changed: Game[] }>("playing", ({ payload }) => {
       this.#set(payload.running);
       for (const game of payload.changed) library.update(game);
+    });
+    await listen<number>("not-measured", ({ payload }) => {
+      const game = library.game(payload);
+      if (game) toasts.show(t("game.notMeasured", { game: game.name }), true);
     });
     this.#set(await api.runningGames());
     setInterval(() => {

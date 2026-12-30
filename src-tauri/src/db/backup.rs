@@ -17,11 +17,6 @@ const SUFFIX: &str = ".db";
 pub fn create(connection: &Connection, folder: &Path, version: usize) -> AppResult<PathBuf> {
     let io_error =
         |error: std::io::Error| AppError::from_io(ErrorCode::DatabaseBackup, &error).path(folder);
-    let sql_error = |error: rusqlite::Error| {
-        AppError::new(ErrorCode::DatabaseBackup, database_cause(&error))
-            .path(folder)
-            .details(error)
-    };
 
     fs::create_dir_all(folder).map_err(io_error)?;
     let stamp = SystemTime::now()
@@ -31,20 +26,29 @@ pub fn create(connection: &Connection, folder: &Path, version: usize) -> AppResu
     // An interrupted copy must never look like a finished backup.
     let partial = target.with_extension("partial");
 
-    connection
-        .execute("VACUUM INTO ?1", [partial.to_string_lossy()])
-        .map_err(sql_error)?;
-    let verdict = check(&partial).map_err(sql_error)?;
-    if verdict != "ok" {
-        return Err(
-            AppError::new(ErrorCode::DatabaseBackup, Cause::DatabaseDamaged)
-                .path(folder)
-                .details(verdict),
-        );
-    }
+    copy(connection, &partial)?;
     fs::rename(&partial, &target).map_err(io_error)?;
     remove_old(folder);
     Ok(target)
+}
+
+/// Only a copy that can be read counts.
+pub fn copy(connection: &Connection, target: &Path) -> AppResult<()> {
+    let failed = |cause: Cause, details: &dyn std::fmt::Display| {
+        AppError::new(ErrorCode::DatabaseBackup, cause)
+            .path(target)
+            .details(details)
+    };
+    let sql_error = |error: rusqlite::Error| failed(database_cause(&error), &error);
+    connection
+        .execute("VACUUM INTO ?1", [target.to_string_lossy()])
+        .map_err(sql_error)?;
+    let verdict = check(target).map_err(sql_error)?;
+    if verdict == "ok" {
+        Ok(())
+    } else {
+        Err(failed(Cause::DatabaseDamaged, &verdict))
+    }
 }
 
 fn check(file: &Path) -> rusqlite::Result<String> {

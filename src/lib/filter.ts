@@ -47,6 +47,11 @@ export function selectGames(
 }
 
 /** The row on the home page: recently played games, then the newest ones to fill up. */
+/** Games of other launchers have no file of their own that could have moved. */
+export function missingText({ source }: Pick<Game, "source">): string {
+  return source === "manual" ? "game.missing" : "game.missingInstalled";
+}
+
 export function recentGames(games: Game[], limit: number): Game[] {
   return [...games]
     .sort(

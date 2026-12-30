@@ -28,6 +28,13 @@
     }
   }
 
+  /** Escape only ends the renaming, not the whole dialog. */
+  function stopRenaming(event: KeyboardEvent) {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    renaming = undefined;
+  }
+
   function confirmDelete() {
     if (deleting) library.deleteCollection(deleting.id);
     deleting = undefined;
@@ -66,7 +73,11 @@
               aria-label={t("add.name")}
               maxlength="60"
               autofocus
+              onkeydown={stopRenaming}
             />
+            <button type="button" class="button" onclick={() => (renaming = undefined)}>
+              {t("actions.cancel")}
+            </button>
             <button class="button primary" disabled={!renaming.name.trim()}>
               {t("actions.save")}
             </button>

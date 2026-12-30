@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { selectGames } from "../lib/filter";
+  import { missingText, selectGames } from "../lib/filter";
   import { i18n, t } from "../lib/i18n.svelte";
   import { importer } from "../lib/importer.svelte";
   import { library } from "../lib/library.svelte";
@@ -107,7 +107,7 @@
             <span class="label">{row.game.name}</span>
             {#if row.game.missing}
               <Icon name="warning" size={15} />
-              <span class="visually-hidden">{t("game.missing")}</span>
+              <span class="visually-hidden">{t(missingText(row.game))}</span>
             {/if}
           </button>
         {/if}

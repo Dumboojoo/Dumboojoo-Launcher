@@ -30,6 +30,8 @@ use crate::{
 
 /// Sent to the interface whenever a game starts or ends.
 const EVENT: &str = "playing";
+/// A game was started here, but its program never appeared.
+const NOT_MEASURED: &str = "not-measured";
 /// File systems and processes round their times differently.
 const TOLERANCE: i64 = 3;
 
@@ -38,6 +40,8 @@ struct Watched {
     target: Target,
     phase: Phase,
     session: Option<i64>,
+    /// It was seen at least once.
+    seen: bool,
     /// What the library knows about the programs of the game.
     noted: String,
 }
@@ -91,6 +95,7 @@ impl Tracker {
                 until: now() + limit,
             },
             session: None,
+            seen: false,
             noted: String::new(),
         });
         self.changed.notify_all();
@@ -98,6 +103,35 @@ impl Tracker {
 
     pub fn running(&self) -> Vec<Running> {
         running(&self.lock())
+    }
+
+    /// No game runs or is about to start. One that has just ended is only watched in case
+    /// it comes back.
+    pub fn is_idle(&self) -> bool {
+        is_idle(&self.lock())
+    }
+
+    pub fn is_playing(&self, game: i64) -> bool {
+        let watched = self.lock();
+        watched
+            .iter()
+            .any(|one| one.game == game && one.session.is_some())
+    }
+
+    /// Replaces the library while nothing is measured, because its numbers mean other
+    /// games afterwards. `None` if a game is running.
+    ///
+    /// Everybody who needs this list and the database takes the list first.
+    pub fn while_idle<T>(&self, work: impl FnOnce() -> AppResult<T>) -> Option<AppResult<T>> {
+        let mut watched = self.lock();
+        if !is_idle(&watched) {
+            return None;
+        }
+        let result = work();
+        if result.is_ok() {
+            watched.clear();
+        }
+        Some(result)
     }
 
     /// Stops measuring, for example because a helper program never ends.
@@ -185,6 +219,7 @@ impl Tracker {
                         target,
                         phase: Phase::playing(open.started_at, now),
                         session: Some(open.id),
+                        seen: true,
                         noted: open.processes,
                     },
                     Some(end) => Watched {
@@ -196,6 +231,7 @@ impl Tracker {
                             library.end_session(open.id, end)?;
                             library.start_session(open.game, now)
                         })?),
+                        seen: true,
                         noted: String::new(),
                     },
                 };
@@ -232,6 +268,20 @@ impl Tracker {
             log::warn!("Could not tell the interface about a running game: {error}");
         }
     }
+}
+
+/// Nobody should wonder later why the playtime has not changed.
+fn tell_lost(app: &AppHandle, games: &[i64]) {
+    for game in games {
+        log::warn!("A started game was not recognised, so it was not measured");
+        if let Err(error) = app.emit(NOT_MEASURED, game) {
+            log::warn!("Could not tell the interface: {error}");
+        }
+    }
+}
+
+fn is_idle(watched: &[Watched]) -> bool {
+    watched.iter().all(|one| one.seen && one.session.is_none())
 }
 
 fn running(watched: &[Watched]) -> Vec<Running> {
@@ -289,7 +339,8 @@ fn run(app: &AppHandle) {
         }
         let Some(scanner) = scanner.as_mut() else {
             // Without the list nothing can be measured, and nothing is made up.
-            tracker.lock().clear();
+            let watched = std::mem::take(&mut *tracker.lock());
+            tell_lost(app, &watched.iter().map(|one| one.game).collect::<Vec<_>>());
             continue;
         };
         let processes = scanner.scan();
@@ -301,6 +352,7 @@ fn run(app: &AppHandle) {
 
         let mut changed = Vec::new();
         let mut news = false;
+        let mut lost = Vec::new();
         let waiting = {
             let mut watched = tracker.lock();
             watched.retain_mut(|one| {
@@ -317,6 +369,9 @@ fn run(app: &AppHandle) {
                         return matches!(step, Step::Nothing | Step::Note(_));
                     }
                 }
+                if step == Step::GiveUp && !one.seen {
+                    lost.push(one.game);
+                }
                 step != Step::GiveUp
             });
             watched
@@ -326,6 +381,7 @@ fn run(app: &AppHandle) {
         if news {
             tracker.announce(app, changed);
         }
+        tell_lost(app, &lost);
         let pause = Duration::from_secs(if waiting { 1 } else { 3 });
         let watched = tracker.lock();
         // Wakes up early if another game is started.
@@ -354,6 +410,7 @@ fn apply(state: &AppState, one: &mut Watched, step: Step) -> AppResult<Option<Ga
             Step::Start(at) => {
                 one.noted.clear();
                 one.session = Some(library.start_session(one.game, at)?);
+                one.seen = true;
                 Ok(None)
             }
             Step::Note(at) => {
@@ -470,6 +527,31 @@ fn steam_app(command: &[OsString]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_library_is_only_replaced_while_no_game_runs() {
+        let db = crate::db::open_in_memory();
+        let library = Library::new(&db);
+        let game = library
+            .game(crate::library::test_game(&library, "a"))
+            .unwrap();
+        let tracker = Tracker::default();
+        let failed = || {
+            AppError::new(
+                crate::errors::ErrorCode::Internal,
+                crate::errors::Cause::Unknown,
+            )
+        };
+        assert!(tracker.while_idle(|| Ok(())).is_some());
+        tracker.expect(&game, &[], now(), None);
+        assert!(tracker.while_idle(|| Ok(())).is_none());
+        // It has ended, but could come back.
+        tracker.lock()[0].seen = true;
+        assert!(tracker.while_idle(|| Err::<(), _>(failed())).is_some());
+        assert_eq!(tracker.lock().len(), 1);
+        assert!(tracker.while_idle(|| Ok(())).is_some());
+        assert!(tracker.lock().is_empty());
+    }
 
     #[test]
     fn sees_a_real_program_start_and_end() {

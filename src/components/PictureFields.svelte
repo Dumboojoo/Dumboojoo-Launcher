@@ -2,10 +2,12 @@
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import { onMount } from "svelte";
   import { api, artworkUrl, pickFile, pickUrl } from "../lib/api";
+  import { app } from "../lib/app.svelte";
   import { PICTURE_SIZES, pictureOf } from "../lib/artwork";
   import { errors } from "../lib/errors.svelte";
   import { t } from "../lib/i18n.svelte";
   import { online } from "../lib/online.svelte";
+  import { toasts } from "../lib/toasts.svelte";
   import {
     PICTURE_KINDS,
     type Game,
@@ -101,11 +103,11 @@
   }
 
   onMount(() => {
-    // The position comes in real pixels, the page counts in its own.
+    // Only Windows tells the position in real pixels. The page counts in its own.
+    const scale = app.info?.platform === "windows" ? devicePixelRatio : 1;
     const kindAt = ({ x, y }: { x: number; y: number }) =>
-      document
-        .elementFromPoint(x / devicePixelRatio, y / devicePixelRatio)
-        ?.closest<HTMLElement>("[data-picture]")?.dataset["picture"] as PictureKind | undefined;
+      document.elementFromPoint(x / scale, y / scale)?.closest<HTMLElement>("[data-picture]")
+        ?.dataset["picture"] as PictureKind | undefined;
     const listening = getCurrentWebview().onDragDropEvent(({ payload }) => {
       if (payload.type === "leave") {
         target = undefined;
@@ -115,6 +117,7 @@
       target = payload.type === "drop" ? undefined : kind;
       const [path] = payload.type === "drop" ? payload.paths : [];
       if (kind && path) void use(kind, path);
+      else if (path) toasts.show(t("add.dropOutside"));
     });
     listening.catch((error) => errors.show(error));
     return () => {

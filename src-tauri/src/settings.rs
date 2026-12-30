@@ -14,6 +14,9 @@ const STEAM_GRID_DB: &str = "steam_grid_db";
 const KEEP_RUNNING: &str = "keep_running";
 const QUICK_SHORTCUT: &str = "quick_shortcut";
 const MODS: &str = "mods";
+const CHECK_UPDATES: &str = "check_updates";
+const UPDATING_TO: &str = "updating_to";
+const WELCOME_OPEN: &str = "welcome_open";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,6 +29,10 @@ pub struct Settings {
     pub steam_grid_db: bool,
     /// Closing the window only hides it.
     pub keep_running: bool,
+    /// Asks GitHub for a new version after every start.
+    pub check_updates: bool,
+    /// The first steps were begun, but not finished yet.
+    pub welcome_open: bool,
 }
 
 pub fn load(connection: &Connection) -> AppResult<Settings> {
@@ -34,6 +41,8 @@ pub fn load(connection: &Connection) -> AppResult<Settings> {
         cover_colors: read(connection, COVER_COLORS)?.as_deref() != Some(OFF),
         steam_grid_db: read(connection, STEAM_GRID_DB)?.as_deref() == Some(ON),
         keep_running: read(connection, KEEP_RUNNING)?.as_deref() == Some(ON),
+        check_updates: read(connection, CHECK_UPDATES)?.as_deref() != Some(OFF),
+        welcome_open: read(connection, WELCOME_OPEN)?.as_deref() == Some(ON),
     })
 }
 
@@ -47,6 +56,29 @@ pub fn set_steam_grid_db(connection: &Connection, enabled: bool) -> AppResult<()
 
 pub fn set_keep_running(connection: &Connection, enabled: bool) -> AppResult<()> {
     write(connection, KEEP_RUNNING, switch(enabled))
+}
+
+pub fn set_check_updates(connection: &Connection, enabled: bool) -> AppResult<()> {
+    write(connection, CHECK_UPDATES, switch(enabled))
+}
+
+pub fn set_welcome_open(connection: &Connection, open: bool) -> AppResult<()> {
+    write(connection, WELCOME_OPEN, switch(open))
+}
+
+/// The version that is being installed, to see after the restart whether it worked.
+pub fn updating_to(connection: &Connection) -> AppResult<Option<String>> {
+    read(connection, UPDATING_TO)
+}
+
+pub fn set_updating_to(connection: &Connection, version: Option<&str>) -> AppResult<()> {
+    match version {
+        Some(version) => write(connection, UPDATING_TO, version),
+        None => {
+            connection.execute("DELETE FROM settings WHERE key = ?1", [UPDATING_TO])?;
+            Ok(())
+        }
+    }
 }
 
 /// `None` if the user has switched it off.
@@ -162,6 +194,9 @@ mod tests {
         let connection = db::open_in_memory();
         let settings = load(&connection).unwrap();
         assert!(settings.cover_colors && !settings.steam_grid_db && !settings.keep_running);
+        assert!(settings.check_updates && !settings.welcome_open);
+        set_check_updates(&connection, false).unwrap();
+        assert!(!load(&connection).unwrap().check_updates);
         set_keep_running(&connection, true).unwrap();
         assert!(load(&connection).unwrap().keep_running);
         set_cover_colors(&connection, false).unwrap();

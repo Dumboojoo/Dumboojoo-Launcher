@@ -1,6 +1,9 @@
 //! The library: games, starting them, and collections.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::TryLockError,
+};
 
 use serde::Serialize;
 use tauri::AppHandle;
@@ -29,18 +32,27 @@ pub fn check_game_files(state: AppStateRef) -> AppResult<Vec<i64>> {
     guarded(|| {
         let games = state.with_db(|db| Library::new(db).games())?;
         // Slow drives must not keep the database locked.
-        let checked: Vec<(Game, bool)> = games
+        let checked: Vec<(Game, bool, Option<PathBuf>)> = games
             .into_iter()
             .map(|game| {
-                let missing = !sources::source(game.source).is_present(&game);
-                (game, missing)
+                let source = sources::source(game.source);
+                let missing = !source.is_present(&game);
+                let moved = game
+                    .install_dir
+                    .as_deref()
+                    .is_some_and(|folder| !missing && !folder.is_dir());
+                let folder = moved.then(|| source.folder_now(&game)).flatten();
+                (game, missing, folder)
             })
             .collect();
         state.with_db(|db| {
             let library = Library::new(db);
-            for (game, missing) in &checked {
+            for (game, missing, folder) in &checked {
                 if game.missing != *missing {
                     library.set_missing_at(game, *missing)?;
+                }
+                if let Some(folder) = folder {
+                    library.set_moved(game, folder)?;
                 }
             }
             let games = library.games()?;
@@ -168,7 +180,18 @@ pub fn set_favorite(state: AppStateRef, id: i64, favorite: bool) -> AppResult<()
 #[tauri::command(async)]
 pub fn launch_game(state: AppStateRef, id: i64) -> AppResult<Game> {
     guarded(|| {
+        // While the library is replaced, the number would mean another game.
+        let launches = state.launches.try_read();
+        if matches!(launches, Err(TryLockError::WouldBlock)) {
+            return Err(AppError::new(ErrorCode::LaunchPaused, Cause::StillWorking));
+        }
         let game = state.with_db(|db| Library::new(db).game(id))?;
+        if state.tracker.is_playing(id) {
+            return Err(
+                AppError::new(ErrorCode::GameAlreadyRunning, Cause::SelfExplanatory)
+                    .with("game", &game.name),
+            );
+        }
         let source = sources::source(game.source);
         let plan = source.launch_plan(&game).inspect_err(|_| {
             let missing = !source.is_present(&game);

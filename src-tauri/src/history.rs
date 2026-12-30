@@ -334,10 +334,13 @@ fn first<Z: TimeZone>(found: &MappedLocalTime<DateTime<Z>>) -> Option<i64> {
     }
 }
 
+/// A wrong clock can make a session look decades long. Broken data must not fill the memory.
+const MAX_DAYS: usize = 100_000;
+
 fn split<Z: TimeZone>(session: &Session, zone: &Z) -> Vec<(NaiveDate, i64)> {
     let mut parts = Vec::new();
     let mut at = session.start;
-    while at < session.end {
+    while at < session.end && parts.len() < MAX_DAYS {
         let Some(day) = day_of(at, zone) else {
             break;
         };
@@ -360,6 +363,16 @@ mod tests {
     use super::*;
 
     const HOUR: i64 = 3600;
+
+    #[test]
+    fn a_broken_session_does_not_fill_the_memory() {
+        let session = Session {
+            game: 1,
+            start: 0,
+            end: i64::MAX,
+        };
+        assert_eq!(split(&session, &chrono::Utc).len(), MAX_DAYS);
+    }
     const DAY: i64 = 24 * HOUR;
 
     fn zone() -> FixedOffset {

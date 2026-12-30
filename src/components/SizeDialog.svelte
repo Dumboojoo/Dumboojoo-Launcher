@@ -1,13 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, pickFolder } from "../lib/api";
-  import { describeError, errors } from "../lib/errors.svelte";
+  import { describeError, errors, technicalDetails } from "../lib/errors.svelte";
   import { t } from "../lib/i18n.svelte";
   import { library } from "../lib/library.svelte";
   import { sizes } from "../lib/sizes.svelte";
   import type { FolderCheck, Game } from "../lib/types";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import TechnicalDetails from "./TechnicalDetails.svelte";
 
   let { game }: { game: Game } = $props();
 
@@ -59,8 +60,9 @@
 <Dialog title={t("storage.folderTitle", { game: game.name })} width={660} onclose={close}>
   {#if found}
     <p class="folder selectable"><Icon name="folder" />{found.folder}</p>
-    {#if problem}
+    {#if problem && found.problem}
       <p class="problem" role="alert">{problem.cause} {problem.hint}</p>
+      <TechnicalDetails text={technicalDetails(found.problem)} />
     {:else}
       <p class="dim">{t("storage.folderText")}</p>
       {#if found.others.length > 0}
