@@ -1,13 +1,15 @@
 <script lang="ts">
   import { artworkUrl } from "../lib/api";
+  import { coverOf } from "../lib/artwork";
   import { placeholderLook } from "../lib/placeholder";
   import type { Game } from "../lib/types";
 
-  let { game }: { game: Pick<Game, "name" | "coverImage"> } = $props();
+  let { game }: { game: Pick<Game, "name" | "coverImage" | "sourceCover"> } = $props();
 
   let broken = $state<string>();
   const look = $derived(placeholderLook(game.name));
-  const image = $derived(game.coverImage !== broken ? game.coverImage : null);
+  const cover = $derived(coverOf(game));
+  const image = $derived(cover !== broken ? cover : null);
 </script>
 
 <div class="cover">

@@ -18,6 +18,8 @@ use crate::sources::SourceId;
 pub struct Game {
     pub id: i64,
     pub source: SourceId,
+    #[serde(skip)]
+    pub source_id: String,
     /// The name to show: the user's own one, otherwise the one from the source.
     pub name: String,
     pub source_name: String,
@@ -28,8 +30,13 @@ pub struct Game {
     pub run_as_admin: bool,
     pub favorite: bool,
     pub missing: bool,
+    /// The user's own pictures. They win over the ones from the source.
     pub cover_image: Option<String>,
     pub hero_image: Option<String>,
+    pub source_cover: Option<String>,
+    pub source_hero: Option<String>,
+    /// What the source reports, `None` if it reports nothing.
+    pub source_playtime_minutes: Option<u32>,
     /// Unix time in seconds.
     pub added_at: i64,
     pub last_played_at: Option<i64>,

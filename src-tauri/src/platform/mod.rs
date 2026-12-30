@@ -3,7 +3,10 @@
 //! Each system has its own file with the same functions. The rest of the code
 //! only uses what is exported here and never checks the system itself.
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
 
 use crate::errors::Cause;
 
@@ -23,9 +26,44 @@ mod current;
 mod unix;
 
 pub use current::{
-    CAN_RUN_AS_ADMIN, CAN_SET_WORKING_DIR, GAME_FILE_EXTENSIONS, NAME, check_game_file,
-    configure_window, open, path_key, start,
+    CAN_RUN_AS_ADMIN, CAN_SET_WORKING_DIR, EPIC_MISSING, GAME_FILE_EXTENSIONS, NAME,
+    check_game_file, configure_window, open, open_link, path_key, start, steam_library,
 };
+
+/// Folders of all Steam installations.
+pub fn steam_folders() -> Vec<PathBuf> {
+    existing(current::steam_candidates())
+        .into_iter()
+        .filter(|folder| folder.join("steamapps").is_dir() || folder.join("SteamApps").is_dir())
+        .collect()
+}
+
+/// Where the Epic launchers keep their lists of installed games.
+#[derive(Debug, Clone, Default)]
+pub struct EpicFolders {
+    /// The new launcher, since October 2026.
+    pub data: Vec<PathBuf>,
+    /// The old one.
+    pub manifests: Vec<PathBuf>,
+}
+
+pub fn epic_folders() -> EpicFolders {
+    let candidates = current::epic_candidates();
+    EpicFolders {
+        data: existing(candidates.data),
+        manifests: existing(candidates.manifests),
+    }
+}
+
+/// Several candidates can lead to the same folder through links.
+fn existing(candidates: Vec<PathBuf>) -> Vec<PathBuf> {
+    let mut seen = HashSet::new();
+    candidates
+        .into_iter()
+        .filter(|folder| folder.is_absolute() && folder.is_dir())
+        .filter(|folder| seen.insert(path_key(folder)))
+        .collect()
+}
 
 /// A program the launcher starts itself.
 #[derive(Debug, Clone, PartialEq, Eq)]

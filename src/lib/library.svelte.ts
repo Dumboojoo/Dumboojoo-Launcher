@@ -14,6 +14,10 @@ const CHECK_INTERVAL = 30_000;
 /** Long enough that an impatient second click does not start the game twice. */
 const LAUNCH_PAUSE = 4000;
 
+function location({ execPath, installDir }: Game): string {
+  return `${execPath}|${installDir}`;
+}
+
 class LibraryStore {
   games = $state<Game[]>([]);
   collections = $state<Collection[]>([]);
@@ -41,12 +45,12 @@ class LibraryStore {
   async checkFiles() {
     if (Date.now() - this.#lastCheck < CHECK_INTERVAL) return;
     this.#lastCheck = Date.now();
-    const paths = new Map(this.games.map(({ id, execPath }) => [id, execPath]));
+    const paths = new Map(this.games.map((game) => [game.id, location(game)]));
     try {
       const missing = new Set(await api.checkGameFiles());
       for (const game of this.games) {
         // A game that got a new path in the meantime was not part of this check.
-        if (paths.get(game.id) === game.execPath) game.missing = missing.has(game.id);
+        if (paths.get(game.id) === location(game)) game.missing = missing.has(game.id);
       }
     } catch (error) {
       errors.showWithRetry(error, () => {
@@ -96,7 +100,10 @@ class LibraryStore {
         return [relocate, retry];
       case "drive_missing":
         game.missing = true;
-        return [retry, relocate];
+        return game.source === "manual" ? [retry, relocate] : [retry];
+      case "not_installed":
+        game.missing = true;
+        return [retry];
       case "wrong_file_type":
       case "windows_file_elsewhere":
         return [relocate];
@@ -172,7 +179,7 @@ class LibraryStore {
       errors.show(error, ({ cause }) => {
         const retry = { label: "actions.retry", run: () => this.openFolder(game) };
         const relocate = { label: "actions.relocate", run: () => this.relocate(game) };
-        return cause === "file_not_found" ? [relocate, retry] : [retry];
+        return cause === "file_not_found" && game.source === "manual" ? [relocate, retry] : [retry];
       });
     }
   }

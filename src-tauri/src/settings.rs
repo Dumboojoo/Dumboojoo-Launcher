@@ -4,6 +4,7 @@ use serde::Serialize;
 use crate::errors::{AppError, AppResult, Cause, ErrorCode};
 
 const LANGUAGE: &str = "language";
+const STEAM_ACCOUNT: &str = "steam_account";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -13,14 +14,34 @@ pub struct Settings {
 }
 
 pub fn load(connection: &Connection) -> AppResult<Settings> {
-    let language = connection
-        .query_row(
-            "SELECT value FROM settings WHERE key = ?1",
-            [LANGUAGE],
-            |row| row.get(0),
-        )
-        .optional()?;
+    let language = read(connection, LANGUAGE)?;
     Ok(Settings { language })
+}
+
+/// The Steam account whose playtimes are imported.
+pub fn steam_account(connection: &Connection) -> AppResult<Option<String>> {
+    read(connection, STEAM_ACCOUNT)
+}
+
+pub fn set_steam_account(connection: &Connection, account: &str) -> AppResult<()> {
+    write(connection, STEAM_ACCOUNT, account)
+}
+
+fn read(connection: &Connection, key: &str) -> AppResult<Option<String>> {
+    Ok(connection
+        .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
+            row.get(0)
+        })
+        .optional()?)
+}
+
+fn write(connection: &Connection, key: &str, value: &str) -> AppResult<()> {
+    connection.execute(
+        "INSERT INTO settings (key, value) VALUES (?1, ?2)
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        [key, value],
+    )?;
+    Ok(())
 }
 
 pub fn set_language(connection: &Connection, language: &str) -> AppResult<()> {
@@ -34,12 +55,7 @@ pub fn set_language(connection: &Connection, language: &str) -> AppResult<()> {
             Cause::SelfExplanatory,
         ));
     }
-    connection.execute(
-        "INSERT INTO settings (key, value) VALUES (?1, ?2)
-         ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-        [LANGUAGE, language],
-    )?;
-    Ok(())
+    write(connection, LANGUAGE, language)
 }
 
 #[cfg(test)]

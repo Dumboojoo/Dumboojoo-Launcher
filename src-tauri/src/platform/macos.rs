@@ -1,9 +1,16 @@
-use std::{ffi::OsStr, path::Path, process::Command};
+use std::{
+    env,
+    ffi::OsStr,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use tauri::{Runtime, TitleBarStyle, WebviewWindowBuilder};
 
 pub use super::unix::path_key;
-use super::{Program, StartError, has_extension, missing_cause, unix::split_arguments};
+use super::{
+    EpicFolders, Program, StartError, has_extension, missing_cause, unix::split_arguments,
+};
 use crate::errors::Cause;
 
 pub const NAME: &str = "macos";
@@ -12,6 +19,7 @@ pub const GAME_FILE_EXTENSIONS: &[&str] = &["app", "exe"];
 pub const CAN_RUN_AS_ADMIN: bool = false;
 /// macOS starts apps itself and always uses its own working folder.
 pub const CAN_SET_WORKING_DIR: bool = false;
+pub const EPIC_MISSING: Cause = Cause::LauncherMissing;
 
 pub fn check_game_file(path: &Path) -> Result<(), Cause> {
     if let Some(cause) = missing_cause(path) {
@@ -26,12 +34,55 @@ pub fn check_game_file(path: &Path) -> Result<(), Cause> {
     Ok(())
 }
 
-/// Keeps the native window buttons; the interface draws the rest of the bar.
 /// Opens a file, folder or web address with the program the system has set for it.
 pub fn open(target: &OsStr) -> Result<(), String> {
-    tauri_plugin_opener::open_path(target, None::<&str>).map_err(|error| error.to_string())
+    let output = Command::new("/usr/bin/open")
+        .arg(target)
+        .output()
+        .map_err(|error| error.to_string())?;
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
 }
 
+/// Hands a link such as `steam://…` to the launcher it belongs to.
+pub fn open_link(link: &str) -> Result<(), StartError> {
+    open(link.as_ref()).map_err(|error| {
+        let nobody = error.contains("No application") || error.contains("-10814");
+        let cause = if nobody {
+            Cause::LauncherMissing
+        } else {
+            Cause::Unknown
+        };
+        StartError::new(cause, error)
+    })
+}
+
+fn application_support(path: &str) -> Vec<PathBuf> {
+    env::home_dir()
+        .map(|home| home.join("Library/Application Support").join(path))
+        .into_iter()
+        .collect()
+}
+
+pub fn steam_candidates() -> Vec<PathBuf> {
+    application_support("Steam")
+}
+
+/// Steam's list of libraries has the real folders here.
+pub fn steam_library(_root: &Path, listed: PathBuf) -> PathBuf {
+    listed
+}
+
+pub fn epic_candidates() -> EpicFolders {
+    EpicFolders {
+        data: application_support("com.epicgames.eglv2"),
+        manifests: application_support("Epic/EpicGamesLauncher/Data/Manifests"),
+    }
+}
+
+/// Keeps the native window buttons; the interface draws the rest of the bar.
 pub fn configure_window<'a, R: Runtime, M: tauri::Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
 ) -> WebviewWindowBuilder<'a, R, M> {

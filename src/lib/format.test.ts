@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDay } from "./format";
+import { formatDay, formatPlaytime } from "./format";
 import { placeholderLook } from "./placeholder";
 
 describe("formatDay", () => {
@@ -23,5 +23,13 @@ describe("placeholderLook", () => {
     expect(placeholderLook("Pong")).toEqual(placeholderLook(" pong "));
     expect(placeholderLook("«übel»").letter).toBe("Ü");
     expect(placeholderLook("…").letter).toBe("?");
+  });
+});
+
+describe("formatPlaytime", () => {
+  it("switches from minutes to hours", () => {
+    expect(formatPlaytime(45, "de")).toBe("45 Min.");
+    expect(formatPlaytime(924, "de")).toBe("15,4 Std.");
+    expect(formatPlaytime(16399, "en")).toBe("273 hr");
   });
 });

@@ -1,21 +1,25 @@
 //! Everything the interface can ask for. Kept thin: the work is done elsewhere.
 
 use std::{
+    collections::HashMap,
     panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
 };
 
 use serde::Serialize;
-use tauri::State;
+use tauri::{State, ipc::Channel};
 use tauri_plugin_opener::reveal_item_in_dir;
 
 use crate::{
     brand,
     errors::{AppError, AppResult, Cause, ErrorCode, redact},
-    library::{Collection, Game, GameChanges, GameForm, Library, images::ImageKind},
+    library::{
+        Collection, Game, GameChanges, GameForm, Library,
+        images::{ImageKind, ImageStore},
+    },
     logging, platform,
     settings::{self, Settings},
-    sources::{self, FoundGame, LaunchPlan, SourceId},
+    sources::{self, Account, FoundGame, LaunchPlan, Request, Scan, SourceId},
     state::AppState,
 };
 
@@ -163,17 +167,6 @@ fn save_with_images(
     save: impl FnOnce(&GameChanges) -> AppResult<Game>,
 ) -> AppResult<Game> {
     let images = state.images();
-    let discard = |unused: &GameChanges, used: &GameChanges| {
-        let used = [&used.cover_image, &used.hero_image];
-        for name in [&unused.cover_image, &unused.hero_image] {
-            if let Some(file) = name
-                && !used.contains(&name)
-            {
-                images.delete(file);
-            }
-        }
-    };
-
     let mut changes = GameChanges {
         cover_image: images.apply(
             &form.cover,
@@ -189,10 +182,22 @@ fn save_with_images(
             save(&changes)
         });
     match &saved {
-        Ok(_) => discard(current, &changes),
-        Err(_) => discard(&changes, current),
+        Ok(_) => discard(&images, current, &changes),
+        Err(_) => discard(&images, &changes, current),
     }
     saved
+}
+
+/// Deletes pictures that are in `unused` but not in `used`.
+fn discard(images: &ImageStore, unused: &GameChanges, used: &GameChanges) {
+    let used = [&used.cover_image, &used.hero_image];
+    for name in [&unused.cover_image, &unused.hero_image] {
+        if let Some(file) = name
+            && !used.contains(&name)
+        {
+            images.delete(file);
+        }
+    }
 }
 
 #[tauri::command(async)]
@@ -205,17 +210,203 @@ pub fn relocate_game(state: AppStateRef, id: i64, path: PathBuf) -> AppResult<Ga
 
 fn find_manual(path: &Path) -> AppResult<FoundGame> {
     sources::source(SourceId::Manual)
-        .discover(Some(path))?
+        .discover(&Request {
+            file: Some(path),
+            ..Request::default()
+        })?
+        .games
         .into_iter()
         .next()
         .ok_or_else(|| AppError::new(ErrorCode::GameFileInvalid, Cause::WrongFileType).path(path))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportCandidate {
+    source_id: String,
+    name: String,
+    playtime_minutes: Option<u32>,
+    /// Already in the library, so importing only updates it.
+    known: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportPreview {
+    games: Vec<ImportCandidate>,
+    problems: Vec<AppError>,
+    accounts: Vec<Account>,
+    account: Option<String>,
+}
+
+/// Looks for installed games of another launcher. Changes nothing.
+#[tauri::command(async)]
+pub fn scan_source(
+    state: AppStateRef,
+    source: SourceId,
+    account: Option<String>,
+) -> AppResult<ImportPreview> {
+    guarded(|| {
+        let scan = scan(&state, source, account)?;
+        scan.problems.iter().for_each(AppError::log);
+        let games = state.with_db(|db| {
+            let library = Library::new(db);
+            scan.games
+                .iter()
+                .map(|game| {
+                    Ok(ImportCandidate {
+                        source_id: game.source_id.clone(),
+                        name: game.name.clone(),
+                        playtime_minutes: game.stats.map(|stats| stats.playtime_minutes),
+                        known: library.find(source, &game.source_id)?.is_some(),
+                    })
+                })
+                .collect()
+        })?;
+        Ok(ImportPreview {
+            games,
+            problems: scan.problems,
+            accounts: scan.accounts,
+            account: scan.account,
+        })
+    })
+}
+
+fn scan(state: &AppState, source: SourceId, account: Option<String>) -> AppResult<Scan> {
+    let account = match account {
+        Some(account) => Some(account),
+        None => state.with_db(settings::steam_account)?,
+    };
+    sources::source(source).discover(&Request {
+        account: account.as_deref(),
+        ..Request::default()
+    })
+}
+
+#[derive(Clone, Serialize)]
+pub struct ImportProgress {
+    done: usize,
+    total: usize,
+}
+
+#[derive(Serialize)]
+pub struct ImportProblem {
+    game: String,
+    error: AppError,
+}
+
+#[derive(Serialize)]
+pub struct ImportReport {
+    imported: usize,
+    problems: Vec<ImportProblem>,
+}
+
+/// Imports the chosen games one by one. If one fails, the others continue.
+#[tauri::command(async)]
+pub fn import_games(
+    state: AppStateRef,
+    source: SourceId,
+    account: Option<String>,
+    // Ids with the names from the list, for games that are gone by now.
+    mut chosen: HashMap<String, String>,
+    on_progress: Channel<ImportProgress>,
+) -> AppResult<ImportReport> {
+    guarded(|| {
+        let scan = scan(&state, source, account)?;
+        if source == SourceId::Steam
+            && let Some(account) = &scan.account
+        {
+            state.with_db(|db| settings::set_steam_account(db, account))?;
+        }
+        let games: Vec<FoundGame> = scan
+            .games
+            .into_iter()
+            .filter(|game| chosen.remove(&game.source_id).is_some())
+            .collect();
+
+        let mut report = ImportReport {
+            imported: 0,
+            problems: Vec::new(),
+        };
+        if !chosen.is_empty() {
+            report
+                .problems
+                .extend(scan.problems.into_iter().map(|error| ImportProblem {
+                    game: String::new(),
+                    error,
+                }));
+        }
+        for name in chosen.into_values() {
+            let error = AppError::new(ErrorCode::GameImport, Cause::GameVanished)
+                .with("game", &name)
+                .with("launcher", source.launcher());
+            error.log();
+            report.problems.push(ImportProblem { game: name, error });
+        }
+        for (index, game) in games.iter().enumerate() {
+            // Only fails if the window is gone, and then nobody needs it.
+            let _ = on_progress.send(ImportProgress {
+                done: index,
+                total: games.len(),
+            });
+            let mut problems = Vec::new();
+            match import_game(&state, game, &mut problems) {
+                Ok(()) => report.imported += 1,
+                Err(error) => problems.push(error),
+            }
+            report.problems.extend(problems.into_iter().map(|error| {
+                error.log();
+                ImportProblem {
+                    game: game.name.clone(),
+                    error,
+                }
+            }));
+        }
+        Ok(report)
+    })
+}
+
+/// A broken picture is reported, but the game is imported without it.
+fn import_game(state: &AppState, found: &FoundGame, problems: &mut Vec<AppError>) -> AppResult<()> {
+    let known = state.with_db(|db| Library::new(db).find(found.source, &found.source_id))?;
+    let current = known.map_or_else(GameChanges::default, |game| GameChanges {
+        cover_image: game.source_cover,
+        hero_image: game.source_hero,
+    });
+    let images = state.images();
+    let mut refresh = |picture: &Option<PathBuf>, current: &Option<String>, kind: ImageKind| {
+        images
+            .refresh(picture.as_deref(), current.as_deref(), kind)
+            .unwrap_or_else(|error| {
+                problems.push(error);
+                current.clone()
+            })
+    };
+    let pictures = GameChanges {
+        cover_image: refresh(&found.cover, &current.cover_image, ImageKind::Cover),
+        hero_image: refresh(&found.hero, &current.hero_image, ImageKind::Hero),
+    };
+    let saved = state.with_db(|db| Library::new(db).import(found, &pictures));
+    match &saved {
+        Ok(_) => discard(&images, &current, &pictures),
+        Err(_) => discard(&images, &pictures, &current),
+    }
+    saved.map(drop)
 }
 
 #[tauri::command(async)]
 pub fn remove_game(state: AppStateRef, id: i64) -> AppResult<()> {
     guarded(|| {
         let game = state.with_db(|db| Library::new(db).remove(id))?;
-        for image in [game.cover_image, game.hero_image].into_iter().flatten() {
+        for image in [
+            game.cover_image,
+            game.hero_image,
+            game.source_cover,
+            game.source_hero,
+        ]
+        .into_iter()
+        .flatten()
+        {
             state.images().delete(&image);
         }
         Ok(())
@@ -244,6 +435,12 @@ pub fn launch_game(state: AppStateRef, id: i64) -> AppResult<Game> {
                     .path(&program.file)
                     .details(error.details)
             })?,
+            LaunchPlan::Link(link) => platform::open_link(&link).map_err(|error| {
+                AppError::new(ErrorCode::GameLaunchLink, error.cause)
+                    .with("game", &game.name)
+                    .with("launcher", game.source.launcher())
+                    .details(error.details)
+            })?,
         }
         state.with_db(|db| Library::new(db).mark_played(id))
     })
@@ -253,6 +450,8 @@ pub fn launch_game(state: AppStateRef, id: i64) -> AppResult<Game> {
 pub fn open_game_folder(state: AppStateRef, id: i64) -> AppResult<()> {
     guarded(|| {
         let game = state.with_db(|db| Library::new(db).game(id))?;
+        // On macOS a game file is a folder that must not be opened itself.
+        let is_bundle = game.exec_path.is_some();
         let Some(target) = game.exec_path.or(game.install_dir) else {
             return Err(AppError::new(ErrorCode::FolderOpen, Cause::Unknown));
         };
@@ -262,7 +461,11 @@ pub fn open_game_folder(state: AppStateRef, id: i64) -> AppResult<()> {
                     .path(&target),
             );
         }
-        reveal_item_in_dir(&target).map_err(|error| folder_error(&target, error))
+        if target.is_file() || is_bundle {
+            reveal_item_in_dir(&target).map_err(|error| folder_error(&target, error))
+        } else {
+            platform::open(target.as_os_str()).map_err(|error| folder_error(&target, error))
+        }
     })
 }
 

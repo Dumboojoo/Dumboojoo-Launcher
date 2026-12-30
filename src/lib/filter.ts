@@ -1,7 +1,7 @@
-import type { Game } from "./types";
+import type { Game, SourceId } from "./types";
 
 export type SortKey = "name" | "lastPlayed" | "added";
-export type Scope = "all" | "favorites" | { collection: number };
+export type Scope = "all" | "favorites" | { collection: number } | { source: SourceId };
 
 function normalise(text: string): string {
   // "Pokemon" also finds "Pokémon".
@@ -23,7 +23,14 @@ export function selectGames(
   return games
     .filter((game) => {
       if (scope === "favorites" && !game.favorite) return false;
-      if (typeof scope === "object" && !game.collections.includes(scope.collection)) return false;
+      if (typeof scope === "object") {
+        if (
+          "source" in scope
+            ? game.source !== scope.source
+            : !game.collections.includes(scope.collection)
+        )
+          return false;
+      }
       const name = normalise(game.name);
       return words.every((word) => name.includes(word));
     })

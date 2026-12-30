@@ -1,4 +1,4 @@
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
   AppError,
@@ -7,6 +7,10 @@ import type {
   Game,
   GameFileSuggestion,
   GameForm,
+  ImportPreview,
+  ImportProgress,
+  ImportReport,
+  LauncherId,
   Settings,
 } from "./types";
 
@@ -21,6 +25,17 @@ export const api = {
   addGame: (path: string, form: GameForm) => invoke<Game>("add_game", { path, form }),
   updateGame: (id: number, form: GameForm) => invoke<Game>("update_game", { id, form }),
   relocateGame: (id: number, path: string) => invoke<Game>("relocate_game", { id, path }),
+  scanSource: (source: LauncherId, account: string | null) =>
+    invoke<ImportPreview>("scan_source", { source, account }),
+  importGames: (
+    source: LauncherId,
+    account: string | null,
+    chosen: Record<string, string>,
+    progress: (progress: ImportProgress) => void,
+  ) => {
+    const onProgress = new Channel<ImportProgress>(progress);
+    return invoke<ImportReport>("import_games", { source, account, chosen, onProgress });
+  },
   removeGame: (id: number) => invoke<void>("remove_game", { id }),
   setFavorite: (id: number, favorite: boolean) => invoke<void>("set_favorite", { id, favorite }),
   launchGame: (id: number) => invoke<Game>("launch_game", { id }),

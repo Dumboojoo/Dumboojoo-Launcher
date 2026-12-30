@@ -26,6 +26,13 @@ pub enum ErrorCode {
     GameDuplicate,
     GameNameEmpty,
     GameLaunch,
+    /// Starting through another launcher, such as Steam.
+    GameLaunchLink,
+    /// Nothing at all could be read from another launcher.
+    SourceScan,
+    SourceFile,
+    SourceFolder,
+    GameImport,
     ImageImport,
     CollectionNameEmpty,
     CollectionDuplicate,
@@ -45,6 +52,7 @@ pub enum Cause {
     /// The message already says everything there is to say.
     SelfExplanatory,
     FileNotFound,
+    FolderNotFound,
     DriveMissing,
     PermissionDenied,
     DiskFull,
@@ -57,6 +65,13 @@ pub enum Cause {
     ElevationCancelled,
     ImageUnreadable,
     ImageTooLarge,
+    LauncherMissing,
+    /// Epic only has a preview for Linux, which needs its own explanation.
+    EpicLinuxMissing,
+    NotInstalled,
+    /// It was in the list a moment ago, but not when the import ran.
+    GameVanished,
+    DataUnreadable,
     DatabaseDamaged,
     DatabaseBusy,
 }
@@ -120,9 +135,29 @@ impl Cause {
     pub fn for_missing_path(path: &Path) -> Self {
         match path.ancestors().last() {
             Some(root) if root.has_root() && !root.exists() => Self::DriveMissing,
+            _ if mount_point(path).is_some_and(|mount| !mount.exists()) => Self::DriveMissing,
             _ => Self::FileNotFound,
         }
     }
+
+    pub fn for_missing_folder(path: &Path) -> Self {
+        match Self::for_missing_path(path) {
+            Self::FileNotFound => Self::FolderNotFound,
+            other => other,
+        }
+    }
+}
+
+/// The folder under which macOS and Linux show an external drive.
+fn mount_point(path: &Path) -> Option<&Path> {
+    let below = |folder: &str, depth: usize| {
+        let rest = path.strip_prefix(folder).ok()?.components().count();
+        path.ancestors().nth(rest.checked_sub(depth)?)
+    };
+    below("/Volumes", 1)
+        .or_else(|| below("/mnt", 1))
+        .or_else(|| below("/run/media", 2))
+        .or_else(|| below("/media", 2))
 }
 
 impl From<rusqlite::Error> for AppError {
@@ -161,6 +196,18 @@ mod tests {
     fn unknown_io_errors_are_not_guessed() {
         let error = io::Error::other("something odd");
         assert_eq!(Cause::from_io(&error), Cause::Unknown);
+    }
+
+    #[test]
+    fn knows_where_drives_are_mounted() {
+        let mount = |path| mount_point(Path::new(path));
+        assert_eq!(mount("/Volumes/Disk/a/b"), Some(Path::new("/Volumes/Disk")));
+        assert_eq!(
+            mount("/run/media/u/Disk/a"),
+            Some(Path::new("/run/media/u/Disk"))
+        );
+        assert_eq!(mount("/media/u"), None);
+        assert_eq!(mount("/home/u/Games"), None);
     }
 
     #[test]

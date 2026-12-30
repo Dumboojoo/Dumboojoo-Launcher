@@ -17,6 +17,9 @@ function game(id: number, name: string, extra: Partial<Game> = {}): Game {
     missing: false,
     coverImage: null,
     heroImage: null,
+    sourceCover: null,
+    sourceHero: null,
+    sourcePlaytimeMinutes: null,
     addedAt: id,
     lastPlayedAt: null,
     collections: [],
@@ -45,6 +48,16 @@ describe("selectGames", () => {
 
   it("finds words in any order and ignores accents", () => {
     expect(names("quest creme", "all", "name")).toEqual(["Crème Quest"]);
+  });
+
+  it("shows the games of one source", () => {
+    const mixed = [...games, game(4, "From Steam", { source: "steam" })];
+    const found = selectGames(
+      mixed,
+      { search: "", scope: { source: "steam" }, sort: "name" },
+      "en",
+    );
+    expect(found.map(({ id }) => id)).toEqual([4]);
   });
 
   it("combines search and scope", () => {

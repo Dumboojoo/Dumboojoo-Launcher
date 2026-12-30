@@ -49,6 +49,8 @@ pub fn run() {
             commands::add_game,
             commands::update_game,
             commands::relocate_game,
+            commands::scan_source,
+            commands::import_games,
             commands::remove_game,
             commands::set_favorite,
             commands::launch_game,

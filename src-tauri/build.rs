@@ -11,6 +11,8 @@ fn main() {
         "add_game",
         "update_game",
         "relocate_game",
+        "scan_source",
+        "import_games",
         "remove_game",
         "set_favorite",
         "launch_game",

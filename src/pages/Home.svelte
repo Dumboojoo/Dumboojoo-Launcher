@@ -6,12 +6,14 @@
   import { recentGames } from "../lib/filter";
   import { formatDay } from "../lib/format";
   import { i18n, t } from "../lib/i18n.svelte";
+  import { importer } from "../lib/importer.svelte";
   import { library } from "../lib/library.svelte";
   import { sidewaysWheel } from "../lib/wheel";
   import { router } from "../lib/router.svelte";
 
   const row = $derived(recentGames(library.games, 12));
   const selected = $derived(library.game(library.selectedId) ?? row[0]);
+  const launcher = $derived(selected && selected.source !== "manual" ? selected.source : undefined);
   const played = $derived(row.filter((game) => game.lastPlayedAt !== null).length);
   const rowTitle = $derived(
     played === 0 ? "home.newlyAdded" : played < row.length ? "home.recentAndNew" : "home.recent",
@@ -44,7 +46,11 @@
         {/if}
       </p>
       <div class="actions">
-        {#if selected.missing}
+        {#if selected.missing && launcher}
+          <button class="button primary large" onclick={() => importer.start(launcher)}>
+            <Icon name="import" />{t("actions.importAgain")}
+          </button>
+        {:else if selected.missing}
           <button class="button primary large" onclick={() => library.relocate(selected)}>
             <Icon name="folder" />{t("actions.relocate")}
           </button>

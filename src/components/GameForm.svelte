@@ -15,7 +15,10 @@
   // svelte-ignore state_referenced_locally
   const game: Game | undefined = editor.mode === "edit" ? editor.game : undefined;
   // svelte-ignore state_referenced_locally
-  const file = editor.mode === "add" ? editor.file.path : (editor.game.execPath ?? "");
+  const file =
+    editor.mode === "add"
+      ? editor.file.path
+      : (editor.game.execPath ?? editor.game.installDir ?? "");
 
   // svelte-ignore state_referenced_locally
   let name = $state(editor.mode === "add" ? editor.file.name : editor.game.name);
@@ -27,6 +30,8 @@
     hero: { action: "keep" },
   });
   let saving = $state(false);
+  /** Steam and Epic start their games themselves, so these options would do nothing. */
+  const ownStart = !game || game.source === "manual";
 
   const nameMissing = $derived(name.trim() === "");
 
@@ -143,48 +148,48 @@
     {@render imageRow("cover")}
     {@render imageRow("hero")}
 
-    <details open={Boolean(launchArgs || workingDir || runAsAdmin)}>
-      <summary>{t("add.more")}</summary>
-      <div class="more">
-        <div>
-          <label class="label" for="game-args">{t("add.args")}</label>
-          <input
-            id="game-args"
-            class="field"
-            bind:value={launchArgs}
-            placeholder={t("add.argsPlaceholder")}
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-          />
-        </div>
-        {#if app.info?.canSetWorkingDir}<div class="row">
-            <div>
-              <p class="label">{t("add.workingDir")}</p>
-              <p class="dim small">{workingDir ?? t("add.workingDirDefault")}</p>
-            </div>
-            <div class="buttons">
-              {#if workingDir}
-                <button type="button" class="button" onclick={() => (workingDir = null)}>
-                  {t("add.resetFolder")}
-                </button>
-              {/if}
-              <button type="button" class="button" onclick={chooseFolder}>
-                <Icon name="folder" size={18} />{t("add.chooseFolder")}
-              </button>
-            </div>
+    {#if ownStart}<details open={Boolean(launchArgs || workingDir || runAsAdmin)}>
+        <summary>{t("add.more")}</summary>
+        <div class="more">
+          <div>
+            <label class="label" for="game-args">{t("add.args")}</label>
+            <input
+              id="game-args"
+              class="field"
+              bind:value={launchArgs}
+              placeholder={t("add.argsPlaceholder")}
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+            />
           </div>
-        {/if}{#if app.info?.canRunAsAdmin}
-          <label class="check">
-            <input type="checkbox" bind:checked={runAsAdmin} />
-            <span>
-              {t("add.admin")}
-              <span class="dim small">{t("add.adminText")}</span>
-            </span>
-          </label>
-        {/if}
-      </div>
-    </details>
+          {#if app.info?.canSetWorkingDir}<div class="row">
+              <div>
+                <p class="label">{t("add.workingDir")}</p>
+                <p class="dim small">{workingDir ?? t("add.workingDirDefault")}</p>
+              </div>
+              <div class="buttons">
+                {#if workingDir}
+                  <button type="button" class="button" onclick={() => (workingDir = null)}>
+                    {t("add.resetFolder")}
+                  </button>
+                {/if}
+                <button type="button" class="button" onclick={chooseFolder}>
+                  <Icon name="folder" size={18} />{t("add.chooseFolder")}
+                </button>
+              </div>
+            </div>
+          {/if}{#if app.info?.canRunAsAdmin}
+            <label class="check">
+              <input type="checkbox" bind:checked={runAsAdmin} />
+              <span>
+                {t("add.admin")}
+                <span class="dim small">{t("add.adminText")}</span>
+              </span>
+            </label>
+          {/if}
+        </div>
+      </details>{/if}
 
     <footer>
       <button type="button" class="button" onclick={cancel} disabled={saving}>

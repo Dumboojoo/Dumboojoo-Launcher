@@ -18,3 +18,14 @@ export function formatDay(seconds: number, locale: string, now = new Date()): st
 export function formatDate(seconds: number, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(new Date(seconds * 1000));
 }
+
+/** "45 min" below one hour, "15.4 hr" above. */
+export function formatPlaytime(minutes: number, locale: string): string {
+  const [value, unit] = minutes < 60 ? [minutes, "minute"] : [minutes / 60, "hour"];
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit,
+    unitDisplay: "short",
+    maximumFractionDigits: value < 100 ? 1 : 0,
+  }).format(value);
+}

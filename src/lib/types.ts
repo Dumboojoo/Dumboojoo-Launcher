@@ -1,4 +1,6 @@
-export type SourceId = "manual";
+/** Other launchers games can be imported from. */
+export type LauncherId = "steam" | "epic";
+export type SourceId = "manual" | LauncherId;
 
 export interface Game {
   id: number;
@@ -14,6 +16,9 @@ export interface Game {
   missing: boolean;
   coverImage: string | null;
   heroImage: string | null;
+  sourceCover: string | null;
+  sourceHero: string | null;
+  sourcePlaytimeMinutes: number | null;
   /** Unix time in seconds. */
   addedAt: number;
   lastPlayedAt: number | null;
@@ -41,6 +46,40 @@ export interface GameFileSuggestion {
   path: string;
   name: string;
   installDir: string | null;
+}
+
+export interface ImportCandidate {
+  sourceId: string;
+  name: string;
+  playtimeMinutes: number | null;
+  known: boolean;
+}
+
+export interface Account {
+  id: string;
+  name: string;
+}
+
+export interface ImportPreview {
+  games: ImportCandidate[];
+  problems: AppError[];
+  accounts: Account[];
+  account: string | null;
+}
+
+export interface ImportProgress {
+  done: number;
+  total: number;
+}
+
+export interface ImportProblem {
+  game: string;
+  error: AppError;
+}
+
+export interface ImportReport {
+  imported: number;
+  problems: ImportProblem[];
 }
 
 export interface AppInfo {

@@ -3,7 +3,10 @@
   import { fade } from "svelte/transition";
   import EmptyLibrary from "./components/EmptyLibrary.svelte";
   import ErrorDialog from "./components/ErrorDialog.svelte";
+  import AddOptions from "./components/AddOptions.svelte";
+  import Dialog from "./components/Dialog.svelte";
   import GameForm from "./components/GameForm.svelte";
+  import ImportDialog from "./components/ImportDialog.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import TitleBar from "./components/TitleBar.svelte";
   import Toasts from "./components/Toasts.svelte";
@@ -12,6 +15,7 @@
   import { app } from "./lib/app.svelte";
   import { errors } from "./lib/errors.svelte";
   import { i18n, t } from "./lib/i18n.svelte";
+  import { importer } from "./lib/importer.svelte";
   import { library } from "./lib/library.svelte";
   import { router } from "./lib/router.svelte";
   import GamePage from "./pages/GamePage.svelte";
@@ -89,6 +93,12 @@
   </div>
 </div>
 
+{#if importer.choosing}
+  <Dialog title={t("actions.addGames")} onclose={() => (importer.choosing = false)}>
+    <AddOptions />
+  </Dialog>
+{/if}
+{#if importer.source}<ImportDialog source={importer.source} />{/if}
 {#if library.editor}
   {#key library.editor}<GameForm editor={library.editor} />{/key}
 {/if}
@@ -104,6 +114,8 @@
   }
 
   .view {
+    /* Keeps the margins of a page inside, otherwise they push the title bar down. */
+    display: flow-root;
     min-width: 0;
     min-height: 0;
   }

@@ -1,8 +1,9 @@
 use std::{
+    env,
     ffi::OsStr,
     fs, io,
     os::windows::{ffi::OsStrExt, process::CommandExt},
-    path::Path,
+    path::{Path, PathBuf},
     process::Command,
     ptr,
 };
@@ -11,10 +12,13 @@ use tauri::{Runtime, WebviewWindowBuilder};
 use windows_sys::Win32::{
     Foundation::{
         ERROR_BAD_EXE_FORMAT, ERROR_CANCELLED, ERROR_ELEVATION_REQUIRED,
-        ERROR_EXE_MACHINE_TYPE_MISMATCH,
+        ERROR_EXE_MACHINE_TYPE_MISMATCH, ERROR_SUCCESS,
     },
     System::Com::{
         COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
+    },
+    System::Registry::{
+        HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW,
     },
     UI::{
         Shell::{SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW},
@@ -22,7 +26,7 @@ use windows_sys::Win32::{
     },
 };
 
-use super::{Program, StartError, has_extension, missing_cause};
+use super::{EpicFolders, Program, StartError, has_extension, missing_cause};
 use crate::errors::Cause;
 
 const CREATE_NEW_CONSOLE: u32 = 0x10;
@@ -31,6 +35,7 @@ pub const NAME: &str = "windows";
 pub const GAME_FILE_EXTENSIONS: &[&str] = &["exe"];
 pub const CAN_RUN_AS_ADMIN: bool = true;
 pub const CAN_SET_WORKING_DIR: bool = true;
+pub const EPIC_MISSING: Cause = Cause::LauncherMissing;
 
 pub fn check_game_file(path: &Path) -> Result<(), Cause> {
     if let Some(cause) = missing_cause(path) {
@@ -54,7 +59,87 @@ pub fn path_key(path: &Path) -> String {
 
 /// Opens a file, folder or web address with the program the system has set for it.
 pub fn open(target: &OsStr) -> Result<(), String> {
-    tauri_plugin_opener::open_path(target, None::<&str>).map_err(|error| error.to_string())
+    // `open_path` insists on a file that exists, which an address never is.
+    match target.to_str().filter(|text| text.contains("://")) {
+        Some(address) => tauri_plugin_opener::open_url(address, None::<&str>),
+        None => tauri_plugin_opener::open_path(target, None::<&str>),
+    }
+    .map_err(|error| error.to_string())
+}
+
+/// Hands a link such as `steam://…` to the launcher it belongs to.
+pub fn open_link(link: &str) -> Result<(), StartError> {
+    // Without this check Windows would only offer to search its store.
+    let scheme = link.split(':').next().unwrap_or_default();
+    if registry_text(HKEY_CLASSES_ROOT, scheme, "URL Protocol").is_none() {
+        return Err(StartError::new(
+            Cause::LauncherMissing,
+            format!("no program is registered for {scheme}:"),
+        ));
+    }
+    open(link.as_ref()).map_err(|error| StartError::new(Cause::Unknown, error))
+}
+
+pub fn steam_candidates() -> Vec<PathBuf> {
+    [
+        registry_text(
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\WOW6432Node\Valve\Steam",
+            "InstallPath",
+        ),
+        registry_text(HKEY_LOCAL_MACHINE, r"SOFTWARE\Valve\Steam", "InstallPath"),
+        registry_text(HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
+    ]
+    .into_iter()
+    .flatten()
+    // The value for the current user has forward slashes and is all lower case,
+    // so it comes last.
+    .map(|path| PathBuf::from(path.replace('/', r"\")))
+    .chain(env::var_os("ProgramFiles(x86)").map(|folder| PathBuf::from(folder).join("Steam")))
+    .collect()
+}
+
+/// Steam's list of libraries has the real folders here.
+pub fn steam_library(_root: &Path, listed: PathBuf) -> PathBuf {
+    listed
+}
+
+pub fn epic_candidates() -> EpicFolders {
+    let folder = |variable: &str, path: &str| {
+        env::var_os(variable)
+            .map(|folder| PathBuf::from(folder).join(path))
+            .into_iter()
+            .collect()
+    };
+    EpicFolders {
+        data: folder("LOCALAPPDATA", "com.epicgames.eglv2"),
+        manifests: folder("ProgramData", r"Epic\EpicGamesLauncher\Data\Manifests"),
+    }
+}
+
+/// `None` if the value does not exist or is no text.
+fn registry_text(root: HKEY, key: &str, value: &str) -> Option<String> {
+    let (key, value) = (wide(key), wide(value));
+    let mut buffer = [0_u16; 1024];
+    let mut bytes = size_of_val(&buffer) as u32;
+    // SAFETY: both names are NUL-terminated, and `bytes` holds the size of
+    // `buffer`. All of them live until the call returns.
+    let result = unsafe {
+        RegGetValueW(
+            root,
+            key.as_ptr(),
+            value.as_ptr(),
+            RRF_RT_REG_SZ,
+            ptr::null_mut(),
+            buffer.as_mut_ptr().cast(),
+            &mut bytes,
+        )
+    };
+    if result != ERROR_SUCCESS {
+        return None;
+    }
+    let length = buffer.iter().position(|unit| *unit == 0)?;
+    String::from_utf16(&buffer[..length]).ok()
 }
 
 pub fn configure_window<'a, R: Runtime, M: tauri::Manager<R>>(
@@ -141,6 +226,26 @@ mod tests {
         fs::write(&file, "").unwrap();
         let shouting = dir.path().join("GAME.EXE");
         assert_eq!(path_key(&file), path_key(&shouting));
+    }
+
+    #[test]
+    fn reads_the_registry() {
+        let key = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+        assert!(registry_text(HKEY_LOCAL_MACHINE, key, "SystemRoot").is_some());
+        assert!(registry_text(HKEY_LOCAL_MACHINE, key, "Does Not Exist").is_none());
+    }
+
+    /// Needs a program for this kind of link, so it only runs on request.
+    #[test]
+    #[ignore = "needs the link type dumboojoo-selftest"]
+    fn a_link_reaches_its_program() {
+        open_link("dumboojoo-selftest://rungameid/1").unwrap();
+    }
+
+    #[test]
+    fn a_link_without_a_launcher_is_explained() {
+        let error = open_link("dumboojoo-test-scheme://x").unwrap_err();
+        assert_eq!(error.cause, Cause::LauncherMissing);
     }
 
     #[test]

@@ -10,7 +10,11 @@ use rusqlite_migration::{M, Migrations, SchemaVersion};
 use crate::errors::{AppError, AppResult, Cause, ErrorCode, database_cause};
 
 /// Never edit a migration that was released. Add a new one instead.
-const STEPS: &[M<'static>] = &[M::up(include_str!("../../migrations/001_initial.sql"))];
+const STEPS: &[M<'static>] = &[
+    M::up(include_str!("../../migrations/001_initial.sql")),
+    M::up(include_str!("../../migrations/002_sources.sql")),
+    M::up(include_str!("../../migrations/003_source_dates.sql")),
+];
 
 static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| Migrations::from_slice(STEPS));
 
@@ -107,6 +111,35 @@ mod tests {
         drop(open(&file, &backups).unwrap());
         drop(open(&file, &backups).unwrap());
         assert!(!backups.exists(), "nothing changed, so no backup is needed");
+    }
+
+    #[test]
+    fn upgrades_the_first_version_and_keeps_a_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("library.db");
+        let backups = dir.path().join("backups");
+        let old = Connection::open(&file).unwrap();
+        old.execute_batch(include_str!("../../migrations/001_initial.sql"))
+            .unwrap();
+        old.execute_batch(
+            "INSERT INTO games (id, source, source_id, name, added_at) VALUES (1, 'manual', 'a', 'A', 5);
+             INSERT INTO collections VALUES (1, 'C');
+             INSERT INTO collection_games VALUES (1, 1);
+             PRAGMA user_version = 1;",
+        )
+        .unwrap();
+        drop(old);
+
+        let connection = open(&file, &backups).unwrap();
+        let kept: (String, i64) = connection
+            .query_row(
+                "SELECT name, (SELECT count(*) FROM collection_games) FROM games",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(kept, ("A".to_owned(), 1));
+        assert_eq!(fs::read_dir(&backups).unwrap().count(), 1);
     }
 
     #[test]

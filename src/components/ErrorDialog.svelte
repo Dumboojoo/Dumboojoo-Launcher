@@ -3,6 +3,7 @@
   import { describeError, errors, technicalDetails, type ErrorAction } from "../lib/errors.svelte";
   import { t, tCount } from "../lib/i18n.svelte";
   import Dialog from "./Dialog.svelte";
+  import TechnicalDetails from "./TechnicalDetails.svelte";
 
   const shown = $derived(errors.current);
   const text = $derived(shown && describeError(shown.error));
@@ -10,7 +11,6 @@
     shown &&
       technicalDetails(shown.error, app.info?.version ?? "?", app.info?.platform ?? "unknown"),
   );
-  let copied = $state(false);
 
   function run(action: ErrorAction) {
     close();
@@ -18,20 +18,7 @@
   }
 
   function close() {
-    copied = false;
     errors.dismiss();
-  }
-
-  async function copy() {
-    if (!details) return;
-    try {
-      await navigator.clipboard.writeText(details);
-      copied = true;
-    } catch {
-      // Selecting the text lets the user copy it by hand.
-      const element = document.getElementById("error-details");
-      if (element) getSelection()?.selectAllChildren(element);
-    }
   }
 </script>
 
@@ -45,13 +32,7 @@
         <p class="dim">{text.hint}</p>
       </div>
 
-      <details>
-        <summary>{t("errors.details")}</summary>
-        <pre id="error-details" class="selectable">{details}</pre>
-        <button class="button" onclick={copy}>
-          {t(copied ? "actions.copied" : "actions.copy")}
-        </button>
-      </details>
+      <TechnicalDetails text={details ?? ""} />
 
       <footer>
         <p class="dim code">
@@ -89,31 +70,6 @@
   .message {
     font-size: 17px;
     font-weight: 550;
-  }
-
-  details {
-    margin-top: 20px;
-  }
-
-  summary {
-    width: fit-content;
-    color: var(--dl-text-dim);
-    cursor: pointer;
-  }
-
-  pre {
-    margin: 10px 0;
-    padding: 12px;
-    max-height: 180px;
-    overflow: auto;
-    border-radius: var(--dl-radius);
-    background: var(--dl-bg);
-    font:
-      13px/1.5 ui-monospace,
-      Consolas,
-      monospace;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
 
   footer {

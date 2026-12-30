@@ -17,17 +17,19 @@ Die Spiele auf den Bildern sind erfunden.
 
 ## Was funktioniert
 
+- Installierte Spiele aus Steam importieren, mit Bildern und Spielzeit. Ganz ohne Steam-Key, alles wird aus lokalen Dateien gelesen
+- Installierte Spiele von Epic Games importieren, aus dem alten und dem neuen Epic-Launcher
 - Einzelne Spiele hinzufügen: `.exe` unter Windows, `.app` unter macOS, ausführbare Dateien und AppImages unter Linux
 - Namensvorschlag aus dem Spielordner, den du ändern kannst
 - Eigenes Cover und Hintergrundbild, Startparameter, Arbeitsordner (Windows und Linux), Start als Administrator (Windows)
-- Bibliothek mit Suche, Favoriten, Sammlungen und Sortierung
+- Bibliothek mit Suche, Favoriten, Sammlungen, Sortierung und Filter nach Quelle
 - Startseite mit deinen zuletzt gespielten Spielen
 - Klare Fehlermeldungen, die sagen, was passiert ist und was du tun kannst
 - Deutsch und Englisch, jederzeit umschaltbar
 
 ## Geplant
 
-Import aus Steam und Epic, Spielzeit, Achievements, Statistiken, Controller-Modus, Schnellstart, Mods, Sicherung und automatische Updates.
+Eigene Spielzeiterfassung, Achievements, Statistiken, Controller-Modus, Schnellstart, Mods, Sicherung und automatische Updates.
 
 ## Installation
 

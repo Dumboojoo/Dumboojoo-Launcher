@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from "../lib/api";
+  import AddOptions from "../components/AddOptions.svelte";
   import Icon from "../components/Icon.svelte";
   import Logo from "../components/Logo.svelte";
   import { APP_NAME } from "../lib/brand";
@@ -54,12 +55,8 @@
     <section>
       <h1>{t("welcome.firstGame")}</h1>
       <p class="dim">{t("welcome.firstGameText")}</p>
-      <div class="actions">
-        <button class="button primary large" onclick={() => library.startAdding()}>
-          <Icon name="plus" />{t("actions.add")}
-        </button>
-        <button class="button large" onclick={ondone}>{t("welcome.later")}</button>
-      </div>
+      <div class="actions"><AddOptions /></div>
+      <button class="button large" onclick={ondone}>{t("welcome.later")}</button>
     </section>
   {/if}
 </main>
@@ -117,9 +114,6 @@
   }
 
   .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 28px;
+    margin: 28px 0 20px;
   }
 </style>

@@ -5,8 +5,9 @@
   import Cover from "../components/Cover.svelte";
   import Icon from "../components/Icon.svelte";
   import PlayButton from "../components/PlayButton.svelte";
-  import { formatDate, formatDay } from "../lib/format";
+  import { formatDate, formatDay, formatPlaytime } from "../lib/format";
   import { i18n, t } from "../lib/i18n.svelte";
+  import { importer } from "../lib/importer.svelte";
   import { library } from "../lib/library.svelte";
   import { router } from "../lib/router.svelte";
   import type { Game } from "../lib/types";
@@ -16,6 +17,7 @@
   let choosingCollections = $state(false);
   let removing = $state(false);
 
+  const launcher = $derived(game.source === "manual" ? undefined : game.source);
   const collections = $derived(
     library.collections.filter(({ id }) => game.collections.includes(id)),
   );
@@ -42,10 +44,21 @@
 
     <section class="panel play">
       {#if game.missing}
-        <p class="notice"><Icon name="warning" />{t("game.missingText")}</p>
-        <button class="button primary large" onclick={() => library.relocate(game)}>
-          <Icon name="folder" />{t("actions.relocate")}
-        </button>
+        {#if launcher}
+          <p class="notice">
+            <Icon name="warning" />{t("game.notInstalled", {
+              launcher: t(`game.sources.${launcher}`),
+            })}
+          </p>
+          <button class="button primary large" onclick={() => importer.start(launcher)}>
+            <Icon name="import" />{t("actions.importAgain")}
+          </button>
+        {:else}
+          <p class="notice"><Icon name="warning" />{t("game.missingText")}</p>
+          <button class="button primary large" onclick={() => library.relocate(game)}>
+            <Icon name="folder" />{t("actions.relocate")}
+          </button>
+        {/if}
       {:else}
         <PlayButton {game} />
       {/if}
@@ -56,6 +69,12 @@
             {game.lastPlayedAt ? formatDay(game.lastPlayedAt, i18n.locale) : t("game.never")}
           </dd>
         </div>
+        {#if game.sourcePlaytimeMinutes}
+          <div>
+            <dt>{t("game.playtime")}</dt>
+            <dd>{formatPlaytime(game.sourcePlaytimeMinutes, i18n.locale)}</dd>
+          </div>
+        {/if}
         <div>
           <dt>{t("game.source")}</dt>
           <dd>{t(`game.sources.${game.source}`)}</dd>

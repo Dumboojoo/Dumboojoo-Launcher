@@ -22,7 +22,9 @@
     "rename": "Rename",
     "retry": "Try again",
     "save": "Save",
-    "startAsAdmin": "Start as administrator"
+    "startAsAdmin": "Start as administrator",
+    "addGames": "Add games",
+    "importAgain": "Import again"
   },
   "window": {
     "close": "Close window",
@@ -37,8 +39,8 @@
   },
   "welcome": {
     "continue": "Continue",
-    "firstGame": "Add your first game",
-    "firstGameText": "Choose the file you start the game with. {app} suggests a name for you.",
+    "firstGame": "Add your games",
+    "firstGameText": "You can add more at any time.",
     "later": "Later",
     "language": "Choose your language",
     "languageText": "You can change it at any time in the settings."
@@ -46,7 +48,7 @@
   "home": {
     "details": "Details",
     "empty": "No games yet",
-    "emptyText": "Add a game and it will appear here.",
+    "emptyText": "Import your installed games or add a single one.",
     "neverPlayed": "Not played yet",
     "newlyAdded": "Newly added",
     "recent": "Recently played",
@@ -78,6 +80,11 @@
       "label": "Sort by",
       "lastPlayed": "Recently played",
       "name": "Name"
+    },
+    "sources": {
+      "epic": "Epic Games",
+      "manual": "Single games",
+      "steam": "Steam"
     }
   },
   "game": {
@@ -102,12 +109,16 @@
     "removeFavorite": "Remove from favorites",
     "source": "Source",
     "sources": {
-      "manual": "Single game"
+      "manual": "Single game",
+      "steam": "Steam",
+      "epic": "Epic Games"
     },
     "starting": "Starting {game}",
     "startingButton": "Starting",
     "workingDir": "Working folder",
-    "yes": "Yes"
+    "yes": "Yes",
+    "playtime": "Playtime",
+    "notInstalled": "This game was not found. If it is on an external drive, connect it. Otherwise install the game in {launcher} and import it again."
   },
   "add": {
     "addTitle": "Add game",
@@ -132,6 +143,40 @@
     "workingDir": "Working folder",
     "workingDirDefault": "Folder of the game file"
   },
+  "import": {
+    "account": "Which Steam account should be used?",
+    "chooseAccount": "Choose an account",
+    "done": {
+      "one": "{count} game imported",
+      "other": "{count} games imported"
+    },
+    "epic": "Import from Epic Games",
+    "epicPlaytime": "Epic does not store playtime on this device.",
+    "epicText": "Adds your installed games",
+    "found": {
+      "one": "{count} installed game found",
+      "other": "{count} installed games found"
+    },
+    "known": "Already here, will be updated",
+    "none": "{launcher} has no games installed on this device.",
+    "problems": {
+      "one": "{count} problem occurred",
+      "other": "{count} problems occurred"
+    },
+    "run": {
+      "one": "Import {count} game",
+      "other": "Import {count} games"
+    },
+    "running": "Importing …",
+    "searching": "Looking for installed games …",
+    "selectAll": "Select all",
+    "selectNone": "Select none",
+    "single": "Add a single game",
+    "singleText": "Choose the file that starts the game",
+    "steam": "Import from Steam",
+    "steamText": "Adds your installed games with pictures and playtime",
+    "title": "Import from {launcher}"
+  },
   "settings": {
     "about": "About",
     "by": "by {author}",
@@ -141,7 +186,9 @@
     "license": "Free software under the MIT License",
     "logText": "The log file holds technical entries about errors, without your user name.",
     "repository": "Project on GitHub",
-    "version": "Version {version}"
+    "version": "Version {version}",
+    "import": "Import games",
+    "importText": "Importing again updates your games. Your own names and pictures stay."
   },
   "errors": {
     "title": "An error has occurred",
@@ -169,7 +216,12 @@
       "IMAGE_IMPORT": "This image could not be added: {path}",
       "INTERNAL": "Something went wrong inside {app}.",
       "LINK_OPEN": "The link could not be opened: {url}",
-      "SETTING_INVALID": "This setting is not valid and was not saved."
+      "SETTING_INVALID": "This setting is not valid and was not saved.",
+      "GAME_LAUNCH_LINK": "{game} could not be started through {launcher}.",
+      "SOURCE_FILE": "This file of {launcher} could not be read: {path}",
+      "SOURCE_FOLDER": "This game folder of {launcher} cannot be reached: {path}",
+      "SOURCE_SCAN": "The games of {launcher} could not be searched.",
+      "GAME_IMPORT": "{game} could not be imported."
     },
     "causes": {
       "arguments_invalid": "A quotation mark is missing in the launch options.",
@@ -187,7 +239,13 @@
       "unknown": "Cause unknown.",
       "windows_file_elsewhere": "This is a Windows program. It does not run directly on this system.",
       "working_dir_missing": "The working folder was not found.",
-      "wrong_file_type": "The file is not a program this system can start."
+      "wrong_file_type": "The file is not a program this system can start.",
+      "data_unreadable": "The file is damaged or has an unknown format.",
+      "epic_linux_missing": "For Linux, Epic only offers a preview of its launcher so far. It was not found on this device.",
+      "folder_not_found": "The folder was not found.",
+      "launcher_missing": "{launcher} was not found on this device.",
+      "not_installed": "The game is no longer installed.",
+      "game_vanished": "The game was no longer found during the search."
     },
     "hints": {
       "COLLECTION_DUPLICATE": "Choose another name.",
@@ -201,7 +259,7 @@
       "database_busy": "Close the other program and try again.",
       "database_damaged": "The data folder contains earlier backups under “backups”, if any were made. {app} has not deleted anything.",
       "disk_full": "Free up some space and try again.",
-      "drive_missing": "Connect the drive and try again, or choose a new path.",
+      "drive_missing": "Connect the drive and try again.",
       "elevation_cancelled": "Start the game again and confirm the request from Windows.",
       "elevation_required": "Start it as administrator. The setting is saved for this game.",
       "file_not_found": "Was the file moved or renamed? Then choose it again.",
@@ -212,7 +270,13 @@
       "unknown": "Try again. If the error stays, the technical details help to find the cause.",
       "windows_file_elsewhere": "Choose a version of the game for this system.",
       "working_dir_missing": "Choose another working folder for the game.",
-      "wrong_file_type": "Choose the file you normally start the game with."
+      "wrong_file_type": "Choose the file you normally start the game with.",
+      "data_unreadable": "Start the other launcher once so that it writes the file again, then try again.",
+      "epic_linux_missing": "Install the preview from Epic's website, or add your games one by one.",
+      "folder_not_found": "Check in the other launcher whether the game is still installed, then import again.",
+      "launcher_missing": "Install {launcher}, start it once and try again.",
+      "not_installed": "Install it in {launcher} and try again.",
+      "game_vanished": "Check that the drive is connected and the game is still installed, then import again."
     }
   }
 }

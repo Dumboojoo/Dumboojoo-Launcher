@@ -1,6 +1,7 @@
 <script lang="ts">
   import { selectGames } from "../lib/filter";
   import { i18n, t } from "../lib/i18n.svelte";
+  import { importer } from "../lib/importer.svelte";
   import { library } from "../lib/library.svelte";
   import { router } from "../lib/router.svelte";
   import { sidebarRows, type Group } from "../lib/sidebar";
@@ -115,8 +116,8 @@
   </div>
 
   <footer>
-    <button onclick={() => library.startAdding()}>
-      <Icon name="plus" size={18} />{t("actions.add")}
+    <button onclick={() => (importer.choosing = true)}>
+      <Icon name="plus" size={18} />{t("actions.addGames")}
     </button>
     <button onclick={() => (managing = true)}>
       <Icon name="settings" size={18} />{t("library.manageCollections")}

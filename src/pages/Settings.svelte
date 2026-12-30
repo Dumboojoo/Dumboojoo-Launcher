@@ -6,6 +6,7 @@
   import { APP_NAME } from "../lib/brand";
   import { errors } from "../lib/errors.svelte";
   import { i18n, t } from "../lib/i18n.svelte";
+  import { importer } from "../lib/importer.svelte";
 
   async function setLanguage(code: string) {
     const previous = i18n.locale;
@@ -40,6 +41,17 @@
         <option value={language.code}>{language.name}</option>
       {/each}
     </select>
+  </section>
+
+  <section>
+    <h2>{t("settings.import")}</h2>
+    <div>
+      <p>{t("settings.importText")}</p>
+      <div class="buttons">
+        <button class="button" onclick={() => importer.start("steam")}>{t("import.steam")}</button>
+        <button class="button" onclick={() => importer.start("epic")}>{t("import.epic")}</button>
+      </div>
+    </div>
   </section>
 
   <section>

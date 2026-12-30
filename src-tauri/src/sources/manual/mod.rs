@@ -4,7 +4,7 @@ mod naming;
 
 use std::path::Path;
 
-use super::{FoundGame, GameSource, LaunchPlan, SourceId};
+use super::{FoundGame, GameSource, LaunchPlan, Request, Scan, SourceId};
 use crate::{
     errors::{AppError, AppResult, Cause, ErrorCode},
     library::Game,
@@ -14,20 +14,28 @@ use crate::{
 pub struct ManualSource;
 
 impl GameSource for ManualSource {
-    fn discover(&self, selection: Option<&Path>) -> AppResult<Vec<FoundGame>> {
-        let Some(file) = selection else {
-            return Ok(Vec::new());
+    fn discover(&self, request: &Request) -> AppResult<Scan> {
+        let Some(file) = request.file else {
+            return Ok(Scan::default());
         };
         platform::check_game_file(file)
             .map_err(|cause| AppError::new(ErrorCode::GameFileInvalid, cause).path(file))?;
         let suggestion = naming::suggest(file);
-        Ok(vec![FoundGame {
+        let game = FoundGame {
             source: SourceId::Manual,
             source_id: platform::path_key(file),
             name: suggestion.name,
+            name_is_guess: false,
             exec_path: Some(file.to_path_buf()),
             install_dir: suggestion.folder,
-        }])
+            stats: None,
+            cover: None,
+            hero: None,
+        };
+        Ok(Scan {
+            games: vec![game],
+            ..Scan::default()
+        })
     }
 
     fn launch_plan(&self, game: &Game) -> AppResult<LaunchPlan> {
@@ -67,11 +75,18 @@ impl GameSource for ManualSource {
 mod tests {
     use super::*;
 
+    fn discover(file: &Path) -> AppResult<Scan> {
+        ManualSource.discover(&Request {
+            file: Some(file),
+            ..Request::default()
+        })
+    }
+
     #[test]
     fn a_missing_file_is_reported_with_its_path() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("gone.exe");
-        let error = ManualSource.discover(Some(&file)).unwrap_err();
+        let error = discover(&file).unwrap_err();
         assert_eq!(error.code, ErrorCode::GameFileInvalid);
         assert_eq!(error.cause, Cause::FileNotFound);
         assert!(error.params["path"].contains("gone.exe"));
@@ -83,7 +98,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("game.exe");
         std::fs::write(&file, "MZ").unwrap();
-        let error = ManualSource.discover(Some(&file)).unwrap_err();
+        let error = discover(&file).unwrap_err();
         assert_eq!(error.cause, Cause::WindowsFileElsewhere);
     }
 }

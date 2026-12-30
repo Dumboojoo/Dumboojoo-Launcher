@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** What had the focus before the first of several dialogs opened. */
+  let origin: HTMLElement | undefined;
+</script>
+
 <script lang="ts">
   import { tick, untrack, type Snippet } from "svelte";
   import { dialogs } from "../lib/dialogs.svelte";
@@ -26,7 +31,12 @@
   function present(element: HTMLElement) {
     const before = document.activeElement;
     document.body.append(element);
-    untrack(() => dialogs.add(id));
+    // Without `untrack`, opening a dialog would run this again and again.
+    untrack(() => {
+      const first = !dialogs.open;
+      if (first && before instanceof HTMLElement && before !== document.body) origin = before;
+      dialogs.add(id);
+    });
     void tick().then(() =>
       (element.querySelector<HTMLElement>("[data-autofocus]") ?? element).focus(),
     );
@@ -36,7 +46,12 @@
       dialogs.remove(id);
       // The page can only take the focus after it was switched on again.
       void tick().then(() => {
-        if (before instanceof HTMLElement && before.isConnected) before.focus();
+        if (before instanceof HTMLElement && before !== document.body && before.isConnected) {
+          before.focus();
+        } else if (!dialogs.open && origin?.isConnected) {
+          // One dialog led to the next, and the first one is gone by now.
+          origin.focus();
+        }
       });
     };
   }

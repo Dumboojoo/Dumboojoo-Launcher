@@ -9,14 +9,22 @@
   import { i18n, t, tCount } from "../lib/i18n.svelte";
   import { library } from "../lib/library.svelte";
   import { router } from "../lib/router.svelte";
+  import type { SourceId } from "../lib/types";
   import { view } from "../lib/view.svelte";
 
+  const SOURCES: SourceId[] = ["steam", "epic", "manual"];
   const SORTS: SortKey[] = ["name", "lastPlayed", "added"];
 
+  /** Only sources that have games, and only if there is something to choose from. */
+  const sources = $derived.by(() => {
+    const used = SOURCES.filter((id) => library.games.some(({ source }) => source === id));
+    return used.length > 1 ? used : [];
+  });
   // A collection that was just deleted must not leave an empty view behind.
   const scope = $derived.by<Scope>(() => {
     const wanted = view.scope;
     if (typeof wanted !== "object") return wanted;
+    if ("source" in wanted) return sources.includes(wanted.source) ? wanted : "all";
     return library.collections.some(({ id }) => id === wanted.collection) ? wanted : "all";
   });
   const games = $derived(
@@ -49,7 +57,7 @@
   <div class="header">
     {#if last}
       <section class="continue">
-        <Backdrop game={last} />
+        <Backdrop game={last} side />
         <div>
           <p>{t("library.continue")}: {formatDay(last.lastPlayedAt ?? 0, i18n.locale)}</p>
           <h2>{last.name}</h2>
@@ -62,6 +70,9 @@
       <div class="scopes">
         {@render scopeButton("all", t("library.all"))}
         {@render scopeButton("favorites", t("library.favorites"))}
+        {#each sources as source (source)}
+          {@render scopeButton({ source }, t(`library.sources.${source}`))}
+        {/each}
         {#each library.collections as collection (collection.id)}
           {@render scopeButton({ collection: collection.id }, collection.name)}
         {/each}

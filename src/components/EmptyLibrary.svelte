@@ -1,15 +1,12 @@
 <script lang="ts">
   import { t } from "../lib/i18n.svelte";
-  import { library } from "../lib/library.svelte";
-  import Icon from "./Icon.svelte";
+  import AddOptions from "./AddOptions.svelte";
 </script>
 
 <main>
   <h1>{t("home.empty")}</h1>
   <p class="dim">{t("home.emptyText")}</p>
-  <button class="button primary large" onclick={() => library.startAdding()}>
-    <Icon name="plus" />{t("actions.add")}
-  </button>
+  <div class="options"><AddOptions /></div>
 </main>
 
 <style>
@@ -29,7 +26,8 @@
     font-weight: 700;
   }
 
-  .button {
+  .options {
+    width: 100%;
     margin-top: 18px;
   }
 </style>

@@ -17,17 +17,19 @@ The games in the pictures are made up.
 
 ## What works
 
+- Import installed games from Steam, with pictures and playtime. No Steam key needed, everything is read from local files
+- Import installed games from Epic Games, from both the old and the new Epic launcher
 - Add single games: `.exe` on Windows, `.app` on macOS, executables and AppImages on Linux
 - Name suggestion from the game's folder, which you can change
 - Your own cover and background, launch options, working folder (Windows and Linux), start as administrator (Windows)
-- Library with search, favorites, collections and sorting
+- Library with search, favorites, collections, sorting and a filter by source
 - Home page with your recently played games
 - Clear error messages that say what happened and what you can do
 - English and German, switchable at any time
 
 ## Planned
 
-Steam and Epic import, play time, achievements, statistics, controller mode, quick start, mods, backup and automatic updates.
+Playtime tracking, achievements, statistics, controller mode, quick start, mods, backup and automatic updates.
 
 ## Installation
 

@@ -58,6 +58,14 @@ unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
 
+# Full debug information made the build folder more than 7 GB large. Line numbers
+# in error traces are enough, and only for this app's own code.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # Decoding images is far too slow without optimisation, even while developing.
 [profile.dev.package.image]
 opt-level = 3

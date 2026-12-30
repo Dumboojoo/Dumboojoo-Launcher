@@ -11,9 +11,10 @@ use crate::{
     sources::{FoundGame, SourceId},
 };
 
-const COLUMNS: &str = "id, source, name, custom_name, exec_path, install_dir, launch_args, \
+const COLUMNS: &str = "id, source, source_id, name, custom_name, exec_path, install_dir, launch_args, \
      working_dir, run_as_admin, favorite, missing, cover_image, hero_image, added_at, \
-     last_played_at";
+     last_played_at, source_cover, source_hero, source_playtime_minutes, \
+     source_last_played_at";
 
 /// File names of the images a game should have after saving.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -140,10 +141,56 @@ impl Library<'_> {
         self.game(id)
     }
 
+    /// Adds a game from another launcher or brings a known one up to date.
+    /// The user's own name, pictures, favourites and collections stay as they are.
+    pub fn import(&self, found: &FoundGame, pictures: &GameChanges) -> AppResult<Game> {
+        self.connection.execute(
+            "INSERT INTO games (source, source_id, name, exec_path, install_dir, source_cover,
+                                source_hero, source_playtime_minutes, source_last_played_at,
+                                added_at)
+             VALUES (:source, :source_id, :name, :exec_path, :install_dir, :cover, :hero,
+                     :playtime, :last_played, :added_at)
+             ON CONFLICT (source, source_id) DO UPDATE SET
+               name = iif(:name_is_guess, name, excluded.name),
+               exec_path = excluded.exec_path,
+               install_dir = excluded.install_dir,
+               source_cover = excluded.source_cover,
+               source_hero = excluded.source_hero,
+               source_playtime_minutes =
+                 coalesce(excluded.source_playtime_minutes, source_playtime_minutes),
+               source_last_played_at =
+                 iif(:has_stats, excluded.source_last_played_at, source_last_played_at),
+               missing = 0",
+            named_params! {
+                ":source": found.source.as_str(),
+                ":source_id": found.source_id,
+                ":name": found.name,
+                ":name_is_guess": found.name_is_guess,
+                ":has_stats": found.stats.is_some(),
+                ":exec_path": found.exec_path.as_deref().map(to_text),
+                ":install_dir": found.install_dir.as_deref().map(to_text),
+                ":cover": pictures.cover_image,
+                ":hero": pictures.hero_image,
+                ":playtime": found.stats.map(|stats| stats.playtime_minutes),
+                ":last_played": found.stats.and_then(|stats| stats.last_played_at),
+                ":added_at": now(),
+            },
+        )?;
+        self.find(found.source, &found.source_id)?
+            .ok_or_else(|| AppError::new(ErrorCode::GameNotFound, Cause::SelfExplanatory))
+    }
+
     /// Points a game to a file that was moved. Name, images and statistics stay.
     pub fn relocate(&self, id: i64, found: &FoundGame) -> AppResult<Game> {
-        self.ensure_new(found, Some(id))?;
         let game = self.game(id)?;
+        // Games of a launcher are found by importing again, not by picking a file.
+        if game.source != found.source {
+            return Err(
+                AppError::new(ErrorCode::GameFileInvalid, Cause::WrongFileType)
+                    .path(found.exec_path.as_deref().unwrap_or(Path::new(""))),
+            );
+        }
+        self.ensure_new(found, Some(id))?;
         // A working folder that vanished together with the old file is useless now.
         let working_dir = game.working_dir.filter(|folder| folder.is_dir());
         self.connection.execute(
@@ -180,11 +227,12 @@ impl Library<'_> {
     /// Stores the result of a file check, unless the game got a new path meanwhile.
     pub fn set_missing_at(&self, checked: &Game, missing: bool) -> AppResult<()> {
         self.connection.execute(
-            "UPDATE games SET missing = ?2 WHERE id = ?1 AND exec_path IS ?3",
+            "UPDATE games SET missing = ?2 WHERE id = ?1 AND exec_path IS ?3 AND install_dir IS ?4",
             params![
                 checked.id,
                 missing,
-                checked.exec_path.as_deref().map(to_text)
+                checked.exec_path.as_deref().map(to_text),
+                checked.install_dir.as_deref().map(to_text),
             ],
         )?;
         Ok(())
@@ -216,6 +264,7 @@ fn read_game(row: &Row<'_>) -> rusqlite::Result<Option<Game>> {
     Ok(Some(Game {
         id: row.get("id")?,
         source,
+        source_id: row.get("source_id")?,
         name: row
             .get::<_, Option<String>>("custom_name")?
             .unwrap_or_else(|| source_name.clone()),
@@ -229,8 +278,14 @@ fn read_game(row: &Row<'_>) -> rusqlite::Result<Option<Game>> {
         missing: row.get("missing")?,
         cover_image: row.get("cover_image")?,
         hero_image: row.get("hero_image")?,
+        source_cover: row.get("source_cover")?,
+        source_hero: row.get("source_hero")?,
+        source_playtime_minutes: row.get("source_playtime_minutes")?,
         added_at: row.get("added_at")?,
-        last_played_at: row.get("last_played_at")?,
+        // Started from here or directly in the other launcher, whatever was later.
+        last_played_at: row
+            .get::<_, Option<i64>>("last_played_at")?
+            .max(row.get("source_last_played_at")?),
         collections: Vec::new(),
     }))
 }
@@ -261,15 +316,19 @@ fn custom_name(typed: &str, source_name: &str) -> AppResult<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{db, library::ImageChange};
+    use crate::{db, library::ImageChange, sources::Stats};
 
     fn found(key: &str) -> FoundGame {
         FoundGame {
             source: SourceId::Manual,
             source_id: key.into(),
             name: "Tiny Farm".into(),
+            name_is_guess: false,
             exec_path: Some(PathBuf::from(key)),
             install_dir: None,
+            stats: None,
+            cover: None,
+            hero: None,
         }
     }
 
@@ -353,6 +412,61 @@ mod tests {
         let error = library.relocate(first.id, &found("b")).unwrap_err();
         assert_eq!(error.code, ErrorCode::GameDuplicate);
         library.relocate(first.id, &found("a")).unwrap();
+    }
+
+    #[test]
+    fn importing_again_keeps_everything_personal() {
+        let connection = db::open_in_memory();
+        let library = Library::new(&connection);
+        let mut steam = FoundGame {
+            source: SourceId::Steam,
+            source_id: "10".into(),
+            stats: Some(Stats {
+                playtime_minutes: 90,
+                last_played_at: Some(500),
+            }),
+            ..found("x")
+        };
+        let pictures = |name: &str| GameChanges {
+            cover_image: Some(name.into()),
+            hero_image: None,
+        };
+        let game = library.import(&steam, &pictures("steam.jpg")).unwrap();
+        assert_eq!(game.source_playtime_minutes, Some(90));
+        assert_eq!(game.last_played_at, Some(500));
+
+        library
+            .update(game.id, &form("Mine"), &pictures("own.jpg"))
+            .unwrap();
+        library.set_favorite(game.id, true).unwrap();
+        library.set_missing(game.id, true).unwrap();
+        steam.name = "New Name".into();
+        steam.stats = Some(Stats {
+            playtime_minutes: 95,
+            last_played_at: Some(400),
+        });
+        let again = library.import(&steam, &pictures("new.jpg")).unwrap();
+        assert_eq!(again.id, game.id);
+        assert_eq!(again.name, "Mine");
+        assert_eq!(again.source_name, "New Name");
+        assert_eq!(again.cover_image.as_deref(), Some("own.jpg"));
+        assert_eq!(again.source_cover.as_deref(), Some("new.jpg"));
+        assert_eq!(again.source_playtime_minutes, Some(95));
+        // Another account can have an older date, and then that one counts.
+        assert_eq!(again.last_played_at, Some(400));
+        assert!(again.favorite && !again.missing);
+
+        // An unknown playtime or name does not erase the known one.
+        steam.stats = None;
+        steam.name = "folder_name".into();
+        steam.name_is_guess = true;
+        let again = library.import(&steam, &pictures("new.jpg")).unwrap();
+        assert_eq!(again.source_playtime_minutes, Some(95));
+        assert_eq!(again.last_played_at, Some(400));
+        assert_eq!(again.source_name, "New Name");
+        assert!(library.mark_played(game.id).unwrap().last_played_at > Some(500));
+        assert_eq!(library.games().unwrap().len(), 1);
+        assert!(library.relocate(game.id, &found("b")).is_err());
     }
 
     #[test]

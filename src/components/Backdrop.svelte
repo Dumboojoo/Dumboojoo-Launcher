@@ -1,13 +1,20 @@
 <script lang="ts">
   import { fade } from "svelte/transition";
   import { artworkUrl } from "../lib/api";
+  import { coverOf, heroOf } from "../lib/artwork";
   import { placeholderLook } from "../lib/placeholder";
   import type { Game } from "../lib/types";
 
-  let { game }: { game: Game } = $props();
+  /**
+   * `side` puts the picture to the right of the text, for low and wide places.
+   * Pictures from Steam are three times as wide as high, so filling a whole page
+   * with one would cut most of it off. A blurred copy fills the rest instead.
+   */
+  let { game, side = false }: { game: Game; side?: boolean } = $props();
 
   const look = $derived(placeholderLook(game.name));
-  const image = $derived(game.heroImage ?? game.coverImage);
+  const hero = $derived(heroOf(game));
+  const image = $derived(hero ?? coverOf(game));
 </script>
 
 <!-- Old and new picture overlap while they fade, so the change is soft. -->
@@ -20,16 +27,14 @@
       transition:fade={{ duration: 420 }}
     >
       {#if image}
-        <img
-          class={{ blurred: !game.heroImage }}
-          src={artworkUrl(image)}
-          alt=""
-          draggable="false"
-        />
+        <img class="fill" src={artworkUrl(image)} alt="" draggable="false" />
+      {/if}
+      {#if hero}
+        <img class={["picture", { side }]} src={artworkUrl(hero)} alt="" draggable="false" />
       {/if}
     </div>
   {/key}
-  <div class="shade"></div>
+  <div class={["shade", { beside: side }]}></div>
 </div>
 
 <style>
@@ -49,25 +54,40 @@
     background: radial-gradient(120% 120% at 85% 0%, var(--from), var(--to) 55%, var(--dl-bg));
   }
 
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: 50% 25%;
-  }
-
-  /* A cover is too small and too narrow for a sharp background. */
-  .blurred {
+  .fill {
     inset: -60px;
     width: calc(100% + 120px);
     height: calc(100% + 120px);
-    filter: blur(36px) saturate(1.2);
+    object-fit: cover;
+    filter: blur(36px) saturate(1.2) brightness(0.8);
+  }
+
+  .picture {
+    bottom: auto;
+    width: 100%;
+    height: auto;
+    max-height: 100%;
+    object-fit: cover;
+    object-position: 50% 25%;
+    mask-image: linear-gradient(to top, transparent, #000 22%);
+  }
+
+  .side {
+    left: auto;
+    width: auto;
+    height: 100%;
+    max-width: 100%;
+    mask-image: linear-gradient(to right, transparent, #000 22%);
   }
 
   .shade {
     background:
-      linear-gradient(to bottom, rgb(12 12 12 / 0.62), transparent 110px),
-      linear-gradient(to top, var(--dl-bg) 6%, rgb(12 12 12 / 0.78) 38%, transparent 78%),
-      linear-gradient(to right, rgb(12 12 12 / 0.72), transparent 62%);
+      linear-gradient(to bottom, rgb(12 12 12 / 0.62), transparent 100px),
+      linear-gradient(to top, var(--dl-bg) 4%, rgb(12 12 12 / 0.7) 32%, transparent 62%),
+      linear-gradient(to right, rgb(12 12 12 / 0.45), transparent 55%);
+  }
+
+  .beside {
+    background: linear-gradient(to right, rgb(12 12 12 / 0.7), transparent 50%);
   }
 </style>

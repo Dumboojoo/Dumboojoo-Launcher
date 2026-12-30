@@ -2,7 +2,7 @@ use std::{
     env,
     ffi::{OsStr, OsString},
     os::unix::{fs::PermissionsExt, process::CommandExt},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
     time::Duration,
@@ -11,7 +11,9 @@ use std::{
 use tauri::{Runtime, WebviewWindowBuilder};
 
 pub use super::unix::path_key;
-use super::{Program, StartError, has_extension, missing_cause, unix::split_arguments};
+use super::{
+    EpicFolders, Program, StartError, has_extension, missing_cause, unix::split_arguments,
+};
 use crate::errors::Cause;
 
 pub const NAME: &str = "linux";
@@ -19,6 +21,7 @@ pub const NAME: &str = "linux";
 pub const GAME_FILE_EXTENSIONS: &[&str] = &[];
 pub const CAN_RUN_AS_ADMIN: bool = false;
 pub const CAN_SET_WORKING_DIR: bool = true;
+pub const EPIC_MISSING: Cause = Cause::EpicLinuxMissing;
 
 /// "Exec format error": the kernel does not know how to run this file.
 const ENOEXEC: i32 = 8;
@@ -64,6 +67,88 @@ pub fn open(target: &OsStr) -> Result<(), String> {
     }
     thread::spawn(move || child.wait());
     Ok(())
+}
+
+/// Hands a link such as `steam://…` to the launcher it belongs to.
+pub fn open_link(link: &str) -> Result<(), StartError> {
+    let scheme = link.split(':').next().unwrap_or_default();
+    let mut query = Command::new("xdg-mime");
+    query.args(["query", "default", &format!("x-scheme-handler/{scheme}")]);
+    remove_appimage_environment(&mut query);
+    // If the question cannot be asked, trying is still worth it.
+    if let Ok(answer) = query.output()
+        && answer.status.success()
+        && answer.stdout.trim_ascii().is_empty()
+    {
+        return Err(StartError::new(
+            Cause::LauncherMissing,
+            format!("no program is registered for {scheme}:"),
+        ));
+    }
+    open(link.as_ref()).map_err(|error| StartError::new(Cause::Unknown, error))
+}
+
+fn data_home() -> Option<PathBuf> {
+    env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|folder| folder.is_absolute())
+        .or_else(|| Some(env::home_dir()?.join(".local/share")))
+}
+
+fn in_home(paths: &[&str]) -> Vec<PathBuf> {
+    env::home_dir()
+        .map(|home| paths.iter().map(|path| home.join(path)).collect())
+        .unwrap_or_default()
+}
+
+/// Installed normally, as a Flatpak or as a Snap.
+pub fn steam_candidates() -> Vec<PathBuf> {
+    let mut folders: Vec<_> = data_home()
+        .map(|folder| folder.join("Steam"))
+        .into_iter()
+        .collect();
+    folders.extend(in_home(&[
+        ".local/share/Steam",
+        ".steam/steam",
+        ".steam/root",
+        ".steam/debian-installation",
+        ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+        ".var/app/com.valvesoftware.Steam/data/Steam",
+        "snap/steam/common/.local/share/Steam",
+    ]));
+    folders
+}
+
+/// Steam as a Flatpak or Snap has a home folder of its own and lists its libraries
+/// as it sees them. Other drives have the same path inside and outside.
+pub fn steam_library(root: &Path, listed: PathBuf) -> PathBuf {
+    env::home_dir()
+        .and_then(|home| outside_sandbox(&home, root, &listed))
+        .filter(|folder| folder.is_dir() || !listed.is_dir())
+        .unwrap_or(listed)
+}
+
+fn outside_sandbox(home: &Path, root: &Path, listed: &Path) -> Option<PathBuf> {
+    [".var/app/com.valvesoftware.Steam", "snap/steam/common"]
+        .iter()
+        .map(|sandbox| home.join(sandbox))
+        .find(|sandbox| root.starts_with(sandbox) && !listed.starts_with(sandbox))
+        .and_then(|sandbox| Some(sandbox.join(listed.strip_prefix(home).ok()?)))
+}
+
+pub fn epic_candidates() -> EpicFolders {
+    let mut data: Vec<_> = data_home()
+        .map(|folder| folder.join("com.epicgames.eglv2"))
+        .into_iter()
+        .collect();
+    data.extend(in_home(&[
+        ".var/app/com.epicgames.launcher/data/com.epicgames.eglv2",
+        ".var/app/com.epicgames.eglv2/data/com.epicgames.eglv2",
+    ]));
+    EpicFolders {
+        data,
+        manifests: Vec::new(),
+    }
 }
 
 pub fn configure_window<'a, R: Runtime, M: tauri::Manager<R>>(
@@ -162,6 +247,21 @@ mod tests {
             fs::read_to_string(dir.path().join("out put.txt")).is_ok_and(|text| text == "a b")
         });
         assert!(written);
+    }
+
+    #[test]
+    fn finds_libraries_of_a_sandboxed_steam() {
+        let map = |root: &str, listed: &str| {
+            outside_sandbox(Path::new("/home/u"), Path::new(root), Path::new(listed))
+        };
+        let flatpak = "/home/u/.var/app/com.valvesoftware.Steam/.local/share/Steam";
+        assert_eq!(
+            map(flatpak, "/home/u/Games").unwrap(),
+            Path::new("/home/u/.var/app/com.valvesoftware.Steam/Games")
+        );
+        assert_eq!(map(flatpak, "/run/media/u/Disk"), None);
+        assert_eq!(map(flatpak, flatpak), None);
+        assert_eq!(map("/home/u/.local/share/Steam", "/home/u/Games"), None);
     }
 
     #[test]

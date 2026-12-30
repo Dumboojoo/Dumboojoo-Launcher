@@ -22,6 +22,8 @@
     "allow-add-game",
     "allow-update-game",
     "allow-relocate-game",
+    "allow-scan-source",
+    "allow-import-games",
     "allow-remove-game",
     "allow-set-favorite",
     "allow-launch-game",

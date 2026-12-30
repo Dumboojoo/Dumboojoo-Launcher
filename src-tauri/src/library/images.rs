@@ -62,6 +62,25 @@ impl<'a> ImageStore<'a> {
         }
     }
 
+    /// Copies a picture from another launcher. If it is the one that is already
+    /// stored, nothing is copied again.
+    pub fn refresh(
+        &self,
+        source: Option<&Path>,
+        current: Option<&str>,
+        kind: ImageKind,
+    ) -> AppResult<Option<String>> {
+        let kept = current.map(str::to_owned);
+        let Some(source) = source else {
+            return Ok(kept);
+        };
+        let stored = current.and_then(|name| fs::read(self.folder.join(name)).ok());
+        if stored.is_some() && stored == fs::read(source).ok() {
+            return Ok(kept);
+        }
+        self.import(source, kind).map(Some)
+    }
+
     fn import(&self, source: &Path, kind: ImageKind) -> AppResult<String> {
         let failed = |cause: Cause, details: String| {
             AppError::new(ErrorCode::ImageImport, cause)
@@ -277,6 +296,26 @@ mod tests {
             .unwrap();
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
         assert_eq!(store.resolve(&name).unwrap().1, "image/png");
+    }
+
+    #[test]
+    fn an_unchanged_picture_is_not_copied_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("artwork");
+        let store = ImageStore::new(&folder);
+        let source = picture(dir.path(), "steam.png", 300, 450);
+        let refresh = |current: Option<&str>| {
+            store
+                .refresh(Some(&source), current, ImageKind::Cover)
+                .unwrap()
+                .unwrap()
+        };
+        let first = refresh(None);
+        assert_eq!(refresh(Some(&first)), first);
+        picture(dir.path(), "steam.png", 310, 450);
+        assert_ne!(refresh(Some(&first)), first);
+        let kept = store.refresh(None, Some(&first), ImageKind::Cover).unwrap();
+        assert_eq!(kept, Some(first));
     }
 
     #[test]

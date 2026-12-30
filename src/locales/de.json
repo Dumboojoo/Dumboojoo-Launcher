@@ -22,7 +22,9 @@
     "rename": "Umbenennen",
     "retry": "Erneut versuchen",
     "save": "Speichern",
-    "startAsAdmin": "Als Administrator starten"
+    "startAsAdmin": "Als Administrator starten",
+    "addGames": "Spiele hinzufügen",
+    "importAgain": "Erneut importieren"
   },
   "window": {
     "close": "Fenster schließen",
@@ -37,8 +39,8 @@
   },
   "welcome": {
     "continue": "Weiter",
-    "firstGame": "Füge dein erstes Spiel hinzu",
-    "firstGameText": "Wähle die Datei aus, mit der du das Spiel startest. Den Namen schlägt {app} dir vor.",
+    "firstGame": "Füge deine Spiele hinzu",
+    "firstGameText": "Du kannst später jederzeit weitere hinzufügen.",
     "later": "Später",
     "language": "Wähle deine Sprache",
     "languageText": "Du kannst sie jederzeit in den Einstellungen ändern."
@@ -46,7 +48,7 @@
   "home": {
     "details": "Details",
     "empty": "Noch keine Spiele",
-    "emptyText": "Füge ein Spiel hinzu, dann erscheint es hier.",
+    "emptyText": "Importiere deine installierten Spiele oder füge eines einzeln hinzu.",
     "neverPlayed": "Noch nicht gespielt",
     "newlyAdded": "Neu hinzugefügt",
     "recent": "Zuletzt gespielt",
@@ -78,6 +80,11 @@
       "label": "Sortieren",
       "lastPlayed": "Zuletzt gespielt",
       "name": "Name"
+    },
+    "sources": {
+      "epic": "Epic Games",
+      "manual": "Einzelne Spiele",
+      "steam": "Steam"
     }
   },
   "game": {
@@ -102,12 +109,16 @@
     "removeFavorite": "Aus Favoriten entfernen",
     "source": "Quelle",
     "sources": {
-      "manual": "Einzelnes Spiel"
+      "manual": "Einzelnes Spiel",
+      "steam": "Steam",
+      "epic": "Epic Games"
     },
     "starting": "{game} wird gestartet",
     "startingButton": "Startet",
     "workingDir": "Arbeitsordner",
-    "yes": "Ja"
+    "yes": "Ja",
+    "playtime": "Spielzeit",
+    "notInstalled": "Dieses Spiel wurde nicht gefunden. Ist es auf einem externen Laufwerk, verbinde es. Sonst installiere das Spiel in {launcher} und importiere es erneut."
   },
   "add": {
     "addTitle": "Spiel hinzufügen",
@@ -132,6 +143,40 @@
     "workingDir": "Arbeitsordner",
     "workingDirDefault": "Ordner der Spieldatei"
   },
+  "import": {
+    "account": "Welcher Steam-Account soll benutzt werden?",
+    "chooseAccount": "Account wählen",
+    "done": {
+      "one": "{count} Spiel importiert",
+      "other": "{count} Spiele importiert"
+    },
+    "epic": "Von Epic Games importieren",
+    "epicPlaytime": "Epic speichert keine Spielzeit auf diesem Gerät.",
+    "epicText": "Installierte Spiele übernehmen",
+    "found": {
+      "one": "{count} installiertes Spiel gefunden",
+      "other": "{count} installierte Spiele gefunden"
+    },
+    "known": "Schon da, wird aktualisiert",
+    "none": "In {launcher} sind auf diesem Gerät keine Spiele installiert.",
+    "problems": {
+      "one": "{count} Problem ist aufgetreten",
+      "other": "{count} Probleme sind aufgetreten"
+    },
+    "run": {
+      "one": "{count} Spiel importieren",
+      "other": "{count} Spiele importieren"
+    },
+    "running": "Importiert …",
+    "searching": "Installierte Spiele werden gesucht …",
+    "selectAll": "Alle auswählen",
+    "selectNone": "Keine auswählen",
+    "single": "Einzelnes Spiel hinzufügen",
+    "singleText": "Die Datei auswählen, mit der das Spiel startet",
+    "steam": "Von Steam importieren",
+    "steamText": "Installierte Spiele mit Bildern und Spielzeit übernehmen",
+    "title": "Von {launcher} importieren"
+  },
   "settings": {
     "about": "Über",
     "by": "von {author}",
@@ -141,7 +186,9 @@
     "license": "Freie Software unter der MIT-Lizenz",
     "logText": "In der Logdatei stehen technische Einträge zu Fehlern, ohne deinen Benutzernamen.",
     "repository": "Projekt auf GitHub",
-    "version": "Version {version}"
+    "version": "Version {version}",
+    "import": "Spiele importieren",
+    "importText": "Ein erneuter Import aktualisiert deine Spiele. Eigene Namen und Bilder bleiben erhalten."
   },
   "errors": {
     "title": "Hier ist ein Fehler aufgetreten",
@@ -169,7 +216,12 @@
       "IMAGE_IMPORT": "Dieses Bild konnte nicht übernommen werden: {path}",
       "INTERNAL": "Bei {app} ist intern etwas schiefgegangen.",
       "LINK_OPEN": "Der Link konnte nicht geöffnet werden: {url}",
-      "SETTING_INVALID": "Diese Einstellung ist ungültig und wurde nicht gespeichert."
+      "SETTING_INVALID": "Diese Einstellung ist ungültig und wurde nicht gespeichert.",
+      "GAME_LAUNCH_LINK": "{game} konnte nicht über {launcher} gestartet werden.",
+      "SOURCE_FILE": "Diese Datei von {launcher} konnte nicht gelesen werden: {path}",
+      "SOURCE_FOLDER": "Dieser Spieleordner von {launcher} ist nicht erreichbar: {path}",
+      "SOURCE_SCAN": "Die Spiele von {launcher} konnten nicht gesucht werden.",
+      "GAME_IMPORT": "{game} konnte nicht importiert werden."
     },
     "causes": {
       "arguments_invalid": "In den Startparametern fehlt ein Anführungszeichen.",
@@ -187,7 +239,13 @@
       "unknown": "Ursache unbekannt.",
       "windows_file_elsewhere": "Das ist ein Windows-Programm. Es läuft nicht direkt auf diesem System.",
       "working_dir_missing": "Der Arbeitsordner wurde nicht gefunden.",
-      "wrong_file_type": "Die Datei ist kein Programm, das dieses System starten kann."
+      "wrong_file_type": "Die Datei ist kein Programm, das dieses System starten kann.",
+      "data_unreadable": "Die Datei ist beschädigt oder hat ein unbekanntes Format.",
+      "epic_linux_missing": "Für Linux gibt es von Epic bisher nur eine Vorschau des Launchers. Sie wurde auf diesem Gerät nicht gefunden.",
+      "folder_not_found": "Der Ordner wurde nicht gefunden.",
+      "launcher_missing": "{launcher} wurde auf diesem Gerät nicht gefunden.",
+      "not_installed": "Das Spiel ist nicht mehr installiert.",
+      "game_vanished": "Das Spiel wurde bei der Suche nicht mehr gefunden."
     },
     "hints": {
       "COLLECTION_DUPLICATE": "Wähle einen anderen Namen.",
@@ -201,7 +259,7 @@
       "database_busy": "Schließe das andere Programm und versuche es erneut.",
       "database_damaged": "Im Datenordner liegen unter „backups“ frühere Sicherungen, falls schon welche angelegt wurden. {app} hat nichts gelöscht.",
       "disk_full": "Gib Speicherplatz frei und versuche es erneut.",
-      "drive_missing": "Verbinde das Laufwerk und versuche es erneut, oder wähle den Pfad neu.",
+      "drive_missing": "Verbinde das Laufwerk und versuche es erneut.",
       "elevation_cancelled": "Starte das Spiel erneut und bestätige die Abfrage von Windows.",
       "elevation_required": "Starte es als Administrator. Die Einstellung wird für dieses Spiel gespeichert.",
       "file_not_found": "Wurde die Datei verschoben oder umbenannt? Dann wähle sie neu aus.",
@@ -212,7 +270,13 @@
       "unknown": "Versuche es erneut. Bleibt der Fehler, helfen die technischen Details bei der Suche.",
       "windows_file_elsewhere": "Wähle eine Version des Spiels für dieses System.",
       "working_dir_missing": "Wähle beim Spiel einen anderen Arbeitsordner.",
-      "wrong_file_type": "Wähle die Datei, mit der du das Spiel sonst startest."
+      "wrong_file_type": "Wähle die Datei, mit der du das Spiel sonst startest.",
+      "data_unreadable": "Starte den anderen Launcher einmal, damit er die Datei neu schreibt, und versuche es erneut.",
+      "epic_linux_missing": "Installiere die Vorschau von der Epic-Webseite, oder füge deine Spiele einzeln hinzu.",
+      "folder_not_found": "Prüfe im anderen Launcher, ob das Spiel noch installiert ist, und importiere erneut.",
+      "launcher_missing": "Installiere {launcher}, starte es einmal und versuche es erneut.",
+      "not_installed": "Installiere es in {launcher} und versuche es erneut.",
+      "game_vanished": "Prüfe, ob das Laufwerk verbunden und das Spiel noch installiert ist, und importiere erneut."
     }
   }
 }
