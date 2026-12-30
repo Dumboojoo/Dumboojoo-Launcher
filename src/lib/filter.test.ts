@@ -15,11 +15,11 @@ function game(id: number, name: string, extra: Partial<Game> = {}): Game {
     runAsAdmin: false,
     favorite: false,
     missing: false,
-    coverImage: null,
-    heroImage: null,
-    sourceCover: null,
-    sourceHero: null,
+    pictures: { cover: null, hero: null, logo: null, icon: null },
+    sourcePictures: { cover: null, hero: null, logo: null, icon: null },
     sourcePlaytimeMinutes: null,
+    previousPlaytimeMinutes: 0,
+    playtimeMinutes: 0,
     addedAt: id,
     lastPlayedAt: null,
     collections: [],
@@ -28,7 +28,7 @@ function game(id: number, name: string, extra: Partial<Game> = {}): Game {
 }
 
 const games = [
-  game(1, "Part 10", { lastPlayedAt: 50 }),
+  game(1, "Part 10", { lastPlayedAt: 50, playtimeMinutes: 300 }),
   game(2, "Part 2", { favorite: true }),
   game(3, "Crème Quest", { collections: [7], lastPlayedAt: 90 }),
 ];
@@ -44,6 +44,10 @@ describe("selectGames", () => {
 
   it("puts games that were never played last", () => {
     expect(names("", "all", "lastPlayed")).toEqual(["Crème Quest", "Part 10", "Part 2"]);
+  });
+
+  it("puts the most played game first", () => {
+    expect(names("", "all", "playtime")).toEqual(["Part 10", "Crème Quest", "Part 2"]);
   });
 
   it("finds words in any order and ignores accents", () => {

@@ -34,6 +34,9 @@ pub enum ErrorCode {
     SourceFolder,
     GameImport,
     ImageImport,
+    /// Looking for pictures on SteamGridDB.
+    ArtworkOnline,
+    KeyDelete,
     CollectionNameEmpty,
     CollectionDuplicate,
     FolderOpen,
@@ -74,6 +77,11 @@ pub enum Cause {
     DataUnreadable,
     DatabaseDamaged,
     DatabaseBusy,
+    Offline,
+    ServiceProblem,
+    TooManyRequests,
+    KeyMissing,
+    KeyRejected,
 }
 
 #[derive(Debug, Clone, Serialize)]

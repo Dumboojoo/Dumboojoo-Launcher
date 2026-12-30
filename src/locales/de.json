@@ -24,7 +24,8 @@
     "save": "Speichern",
     "startAsAdmin": "Als Administrator starten",
     "addGames": "Spiele hinzufügen",
-    "importAgain": "Erneut importieren"
+    "importAgain": "Erneut importieren",
+    "openSettings": "Einstellungen öffnen"
   },
   "window": {
     "close": "Fenster schließen",
@@ -79,7 +80,8 @@
       "added": "Neu hinzugefügt",
       "label": "Sortieren",
       "lastPlayed": "Zuletzt gespielt",
-      "name": "Name"
+      "name": "Name",
+      "playtime": "Spielzeit"
     },
     "sources": {
       "epic": "Epic Games",
@@ -118,7 +120,30 @@
     "workingDir": "Arbeitsordner",
     "yes": "Ja",
     "playtime": "Spielzeit",
-    "notInstalled": "Dieses Spiel wurde nicht gefunden. Ist es auf einem externen Laufwerk, verbinde es. Sonst installiere das Spiel in {launcher} und importiere es erneut."
+    "notInstalled": "Dieses Spiel wurde nicht gefunden. Ist es auf einem externen Laufwerk, verbinde es. Sonst installiere das Spiel in {launcher} und importiere es erneut.",
+    "running": "Läuft",
+    "runningSince": "Läuft seit {time}",
+    "runningNow": "Gerade gestartet",
+    "stopMeasuring": "Messung beenden",
+    "playtimeSteam": "Laut Steam. Wird aktualisiert, sobald Steam sie gespeichert hat.",
+    "playtimeMeasured": "Von {app} gemessen",
+    "playtimeEpic": "Seit dem Import von {app} gemessen, weil Epic keine Spielzeit auf diesem Gerät speichert.",
+    "playtimeWithPrevious": "Von {app} gemessen, mit {time} von früher",
+    "playtimeNone": "Noch keine",
+    "achievements": {
+      "title": "Achievements",
+      "count": "{unlocked} von {total}",
+      "unavailable": "Nicht verfügbar",
+      "unavailableSteam": "Steam hat auf diesem Gerät keine Achievements für dieses Spiel gespeichert.",
+      "unavailableOther": "{launcher} speichert keine Achievements auf diesem Gerät.",
+      "hidden": "Verstecktes Achievement",
+      "hiddenText": "Du siehst es, sobald du es freigeschaltet hast.",
+      "unlockedOn": "Freigeschaltet: {date}",
+      "unlocked": "Freigeschaltet",
+      "rarity": "{percent} der Spieler haben es",
+      "showAll": "Alle anzeigen",
+      "showLess": "Weniger anzeigen"
+    }
   },
   "add": {
     "addTitle": "Spiel hinzufügen",
@@ -139,9 +164,22 @@
     "pickTitle": "Spieldatei auswählen",
     "removeImage": "Bild entfernen",
     "resetFolder": "Zurücksetzen",
-    "willReplace": "Neues Bild gewählt",
     "workingDir": "Arbeitsordner",
-    "workingDirDefault": "Ordner der Spieldatei"
+    "workingDirDefault": "Ordner der Spieldatei",
+    "logo": "Logo",
+    "icon": "Icon",
+    "pictures": "Bilder",
+    "dropHint": "Du kannst Bilder auch aus einem Ordner hierher ziehen.",
+    "suggestions": "Vorschläge",
+    "suggestionsFor": "Vorschläge für {kind}",
+    "suggestionsLoading": "Vorschläge werden geladen …",
+    "suggestionsNone": "Dafür gibt es bei SteamGridDB keine Bilder.",
+    "suggestionsGame": "Gefundenes Spiel",
+    "suggestionsCredit": "Bilder von SteamGridDB",
+    "suggestion": "Vorschlag {number}",
+    "previousPlaytime": "Bisherige Spielzeit in Stunden",
+    "previousPlaytimeText": "Zeit, die du schon vor {app} gespielt hast. Sie wird dazugezählt.",
+    "previousPlaytimeInvalid": "Gib eine Zahl ein, zum Beispiel 12,5."
   },
   "import": {
     "account": "Welcher Steam-Account soll benutzt werden?",
@@ -188,7 +226,30 @@
     "repository": "Projekt auf GitHub",
     "version": "Version {version}",
     "import": "Spiele importieren",
-    "importText": "Ein erneuter Import aktualisiert deine Spiele. Eigene Namen und Bilder bleiben erhalten."
+    "importText": "Ein erneuter Import aktualisiert deine Spiele. Eigene Namen und Bilder bleiben erhalten.",
+    "appearance": "Darstellung",
+    "coverColors": "Farben aus dem Cover",
+    "coverColorsText": "Akzente und Hintergrund nehmen die Farben des gewählten Spiels an.",
+    "artwork": "Bilder aus dem Internet",
+    "artworkSwitch": "Fehlende Bilder bei SteamGridDB suchen",
+    "artworkText": "Dafür werden die Namen oder Steam-Nummern deiner Spiele an SteamGridDB geschickt. Ohne diese Funktion geht alles andere genauso.",
+    "key": "API-Key",
+    "keyText": "Du brauchst einen eigenen, kostenlosen Key: Melde dich auf der Seite von SteamGridDB an, erstelle dort einen API-Key und füge ihn hier ein.",
+    "keyPage": "Key bei SteamGridDB holen",
+    "keyPlaceholder": "Key hier einfügen",
+    "keySave": "Speichern",
+    "keyTest": "Key testen",
+    "keyTesting": "Wird getestet …",
+    "keyWorks": "Der Key funktioniert.",
+    "keySaved": "Der Key funktioniert und ist gespeichert.",
+    "keyDelete": "Key löschen",
+    "keyDeleted": "Der Key wurde gelöscht.",
+    "keyStored": "Dein Key liegt im sicheren Schlüsselspeicher dieses Systems.",
+    "keySession": "Dieses System hat keinen erreichbaren Schlüsselspeicher. Der Key gilt nur, bis du {app} schließt.",
+    "artworkLoaded": {
+      "one": "Für {count} Spiel wurden Bilder geladen.",
+      "other": "Für {count} Spiele wurden Bilder geladen."
+    }
   },
   "errors": {
     "title": "Hier ist ein Fehler aufgetreten",
@@ -221,7 +282,9 @@
       "SOURCE_FILE": "Diese Datei von {launcher} konnte nicht gelesen werden: {path}",
       "SOURCE_FOLDER": "Dieser Spieleordner von {launcher} ist nicht erreichbar: {path}",
       "SOURCE_SCAN": "Die Spiele von {launcher} konnten nicht gesucht werden.",
-      "GAME_IMPORT": "{game} konnte nicht importiert werden."
+      "GAME_IMPORT": "{game} konnte nicht importiert werden.",
+      "ARTWORK_ONLINE": "SteamGridDB konnte nicht benutzt werden.",
+      "KEY_DELETE": "Der Key konnte nicht aus dem Schlüsselspeicher gelöscht werden."
     },
     "causes": {
       "arguments_invalid": "In den Startparametern fehlt ein Anführungszeichen.",
@@ -245,7 +308,12 @@
       "folder_not_found": "Der Ordner wurde nicht gefunden.",
       "launcher_missing": "{launcher} wurde auf diesem Gerät nicht gefunden.",
       "not_installed": "Das Spiel ist nicht mehr installiert.",
-      "game_vanished": "Das Spiel wurde bei der Suche nicht mehr gefunden."
+      "game_vanished": "Das Spiel wurde bei der Suche nicht mehr gefunden.",
+      "offline": "Es gibt keine Verbindung zum Internet, oder der Dienst antwortet nicht.",
+      "service_problem": "Der Dienst hat unerwartet geantwortet.",
+      "too_many_requests": "Der Dienst hat zu viele Anfragen in kurzer Zeit bekommen.",
+      "key_missing": "Es ist kein API-Key gespeichert.",
+      "key_rejected": "Der API-Key ist ungültig."
     },
     "hints": {
       "COLLECTION_DUPLICATE": "Wähle einen anderen Namen.",
@@ -276,7 +344,12 @@
       "folder_not_found": "Prüfe im anderen Launcher, ob das Spiel noch installiert ist, und importiere erneut.",
       "launcher_missing": "Installiere {launcher}, starte es einmal und versuche es erneut.",
       "not_installed": "Installiere es in {launcher} und versuche es erneut.",
-      "game_vanished": "Prüfe, ob das Laufwerk verbunden und das Spiel noch installiert ist, und importiere erneut."
+      "game_vanished": "Prüfe, ob das Laufwerk verbunden und das Spiel noch installiert ist, und importiere erneut.",
+      "offline": "Prüfe deine Internetverbindung und versuche es erneut.",
+      "service_problem": "Versuche es später noch einmal.",
+      "too_many_requests": "Warte ein paar Minuten und versuche es erneut.",
+      "key_missing": "Trage deinen Key in den Einstellungen ein.",
+      "key_rejected": "Kopiere den Key noch einmal vollständig von der Seite von SteamGridDB."
     }
   }
 }

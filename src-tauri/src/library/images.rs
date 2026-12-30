@@ -16,27 +16,11 @@ use image::{
 };
 use uuid::Uuid;
 
-use super::ImageChange;
+use super::PictureKind;
 use crate::errors::{AppError, AppResult, Cause, ErrorCode};
 
-const MAX_FILE_BYTES: u64 = 50 * 1024 * 1024;
+pub const MAX_FILE_BYTES: u64 = 50 * 1024 * 1024;
 const MAX_SIDE: u32 = 16_384;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ImageKind {
-    Cover,
-    Hero,
-}
-
-impl ImageKind {
-    /// The largest size the interface shows, with room for sharp displays.
-    fn view_size(self) -> (u32, u32) {
-        match self {
-            Self::Cover => (600, 900),
-            Self::Hero => (2560, 1440),
-        }
-    }
-}
 
 pub struct ImageStore<'a> {
     folder: &'a Path,
@@ -47,28 +31,13 @@ impl<'a> ImageStore<'a> {
         Self { folder }
     }
 
-    /// Returns the file name to store in the database. Old files are not deleted
-    /// here, because saving the game can still fail.
-    pub fn apply(
-        &self,
-        change: &ImageChange,
-        current: Option<&str>,
-        kind: ImageKind,
-    ) -> AppResult<Option<String>> {
-        match change {
-            ImageChange::Keep => Ok(current.map(str::to_owned)),
-            ImageChange::Remove => Ok(None),
-            ImageChange::Replace { path } => self.import(path, kind).map(Some),
-        }
-    }
-
     /// Copies a picture from another launcher. If it is the one that is already
     /// stored, nothing is copied again.
     pub fn refresh(
         &self,
         source: Option<&Path>,
         current: Option<&str>,
-        kind: ImageKind,
+        kind: PictureKind,
     ) -> AppResult<Option<String>> {
         let kept = current.map(str::to_owned);
         let Some(source) = source else {
@@ -81,25 +50,21 @@ impl<'a> ImageStore<'a> {
         self.import(source, kind).map(Some)
     }
 
-    fn import(&self, source: &Path, kind: ImageKind) -> AppResult<String> {
-        let failed = |cause: Cause, details: String| {
-            AppError::new(ErrorCode::ImageImport, cause)
-                .path(source)
-                .details(details)
-        };
-        let io_failed = |error: std::io::Error| failed(Cause::from_io(&error), error.to_string());
+    /// Copies a picture and returns its new name.
+    pub fn import(&self, source: &Path, kind: PictureKind) -> AppResult<String> {
+        self.store(&read(source)?, kind)
+            .map_err(|error| error.path(source))
+    }
 
-        let size = fs::metadata(source).map_err(io_failed)?.len();
-        if size > MAX_FILE_BYTES {
-            return Err(failed(Cause::ImageTooLarge, format!("{size} bytes")));
-        }
-        let bytes = fs::read(source).map_err(io_failed)?;
-        let decoded = decode(&bytes).map_err(|(cause, details)| failed(cause, details))?;
+    /// Stores the content of a picture file and returns its new name.
+    pub fn store(&self, bytes: &[u8], kind: PictureKind) -> AppResult<String> {
+        let io_failed = |error: std::io::Error| AppError::from_io(ErrorCode::ImageImport, &error);
+        let decoded = decode(bytes)?;
 
         fs::create_dir_all(self.folder).map_err(io_failed)?;
         let id = Uuid::new_v4();
         let name = format!("{id}.{}", extension(decoded.format));
-        fs::write(self.folder.join(&name), &bytes).map_err(io_failed)?;
+        fs::write(self.folder.join(&name), bytes).map_err(io_failed)?;
 
         let smaller = smaller_size(&decoded.image, kind.view_size());
         if smaller.is_some() || decoded.rotated {
@@ -113,10 +78,16 @@ impl<'a> ImageStore<'a> {
                     image::ImageError::IoError(error) => Cause::from_io(error),
                     _ => Cause::Unknown,
                 };
-                return Err(failed(cause, error.to_string()));
+                return Err(AppError::new(ErrorCode::ImageImport, cause).details(error));
             }
         }
         Ok(name)
+    }
+
+    /// Loads the picture the way it is shown.
+    pub fn open(&self, name: &str) -> Option<DynamicImage> {
+        let (path, _) = self.resolve(name)?;
+        decode(&fs::read(path).ok()?).ok().map(|found| found.image)
     }
 
     fn write_view(&self, id: &Uuid, view: &DynamicImage) -> image::ImageResult<()> {
@@ -184,8 +155,31 @@ struct Decoded {
     rotated: bool,
 }
 
-fn decode(bytes: &[u8]) -> Result<Decoded, (Cause, String)> {
-    let unreadable = |error: &dyn std::fmt::Display| (Cause::ImageUnreadable, error.to_string());
+/// Reads a picture file the user chose. Fails if it is too large or no picture.
+pub fn read(source: &Path) -> AppResult<Vec<u8>> {
+    let io_failed =
+        |error: std::io::Error| AppError::from_io(ErrorCode::ImageImport, &error).path(source);
+    let size = fs::metadata(source).map_err(io_failed)?.len();
+    if size > MAX_FILE_BYTES {
+        return Err(AppError::new(ErrorCode::ImageImport, Cause::ImageTooLarge)
+            .path(source)
+            .details(format!("{size} bytes")));
+    }
+    fs::read(source).map_err(io_failed)
+}
+
+/// Makes sure that a file can be used, before the user saves anything.
+pub fn check(source: &Path) -> AppResult<()> {
+    decode(&read(source)?)
+        .map(drop)
+        .map_err(|error| error.path(source))
+}
+
+fn decode(bytes: &[u8]) -> AppResult<Decoded> {
+    let failed = |cause: Cause, error: &dyn std::fmt::Display| {
+        AppError::new(ErrorCode::ImageImport, cause).details(error)
+    };
+    let unreadable = |error: &dyn std::fmt::Display| failed(Cause::ImageUnreadable, error);
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|error| unreadable(&error))?;
@@ -198,7 +192,7 @@ fn decode(bytes: &[u8]) -> Result<Decoded, (Cause, String)> {
         .ok_or_else(|| unreadable(&"unknown image format"))?;
 
     let convert = |error: image::ImageError| match error {
-        image::ImageError::Limits(_) => (Cause::ImageTooLarge, error.to_string()),
+        image::ImageError::Limits(_) => failed(Cause::ImageTooLarge, &error),
         _ => unreadable(&error),
     };
     let mut decoder = reader.into_decoder().map_err(convert)?;
@@ -223,7 +217,7 @@ fn extension(format: ImageFormat) -> &'static str {
     }
 }
 
-fn mime(extension: &str) -> &'static str {
+pub fn mime(extension: &str) -> &'static str {
     match extension {
         "png" => "image/png",
         "webp" => "image/webp",
@@ -249,10 +243,6 @@ mod tests {
         path
     }
 
-    fn replace(path: PathBuf) -> ImageChange {
-        ImageChange::Replace { path }
-    }
-
     #[test]
     fn copies_and_shrinks_a_large_picture() {
         let dir = tempfile::tempdir().unwrap();
@@ -260,10 +250,7 @@ mod tests {
         let store = ImageStore::new(&folder);
         let source = picture(dir.path(), "big.png", 1200, 1800);
 
-        let name = store
-            .apply(&replace(source.clone()), None, ImageKind::Cover)
-            .unwrap()
-            .unwrap();
+        let name = store.import(&source, PictureKind::Cover).unwrap();
         assert_eq!(
             fs::read(folder.join(&name)).unwrap(),
             fs::read(&source).unwrap()
@@ -290,10 +277,7 @@ mod tests {
         let folder = dir.path().join("artwork");
         let store = ImageStore::new(&folder);
         let source = picture(dir.path(), "small.png", 300, 450);
-        let name = store
-            .apply(&replace(source), None, ImageKind::Cover)
-            .unwrap()
-            .unwrap();
+        let name = store.import(&source, PictureKind::Cover).unwrap();
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
         assert_eq!(store.resolve(&name).unwrap().1, "image/png");
     }
@@ -306,7 +290,7 @@ mod tests {
         let source = picture(dir.path(), "steam.png", 300, 450);
         let refresh = |current: Option<&str>| {
             store
-                .refresh(Some(&source), current, ImageKind::Cover)
+                .refresh(Some(&source), current, PictureKind::Cover)
                 .unwrap()
                 .unwrap()
         };
@@ -314,7 +298,9 @@ mod tests {
         assert_eq!(refresh(Some(&first)), first);
         picture(dir.path(), "steam.png", 310, 450);
         assert_ne!(refresh(Some(&first)), first);
-        let kept = store.refresh(None, Some(&first), ImageKind::Cover).unwrap();
+        let kept = store
+            .refresh(None, Some(&first), PictureKind::Cover)
+            .unwrap();
         assert_eq!(kept, Some(first));
     }
 
@@ -324,7 +310,7 @@ mod tests {
         let fake = dir.path().join("fake.png");
         fs::write(&fake, "not a picture").unwrap();
         let error = ImageStore::new(dir.path())
-            .apply(&replace(fake), None, ImageKind::Hero)
+            .import(&fake, PictureKind::Hero)
             .unwrap_err();
         assert_eq!(error.code, ErrorCode::ImageImport);
         assert_eq!(error.cause, Cause::ImageUnreadable);

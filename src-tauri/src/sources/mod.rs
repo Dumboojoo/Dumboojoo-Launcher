@@ -7,13 +7,16 @@ mod epic;
 mod manual;
 mod steam;
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 
 use crate::{
     errors::{AppError, AppResult, Cause, ErrorCode},
-    library::Game,
+    library::{Game, Pictures},
     platform::Program,
 };
 
@@ -68,8 +71,7 @@ pub struct FoundGame {
     /// `None` if the source does not know. That is not the same as "never played".
     pub stats: Option<Stats>,
     /// Pictures that belong to the source. They are copied, never moved.
-    pub cover: Option<PathBuf>,
-    pub hero: Option<PathBuf>,
+    pub pictures: Pictures<PathBuf>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -112,6 +114,27 @@ pub enum LaunchPlan {
     Link(String),
 }
 
+/// Achievements of one user in one game.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Achievements {
+    pub unlocked: usize,
+    pub total: usize,
+    pub list: Vec<Achievement>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Achievement {
+    /// `None` for a hidden one that is still locked, so nothing is given away.
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub unlocked: bool,
+    /// Unix time in seconds, if the source knows it.
+    pub unlocked_at: Option<i64>,
+    /// Share of all players in percent, if the source knows it.
+    pub rarity: Option<f64>,
+}
+
 pub trait GameSource: Sync {
     fn discover(&self, request: &Request) -> AppResult<Scan>;
 
@@ -120,6 +143,21 @@ pub trait GameSource: Sync {
 
     /// Whether the game's files are still where they were.
     fn is_present(&self, game: &Game) -> bool;
+
+    /// Current playtimes by `source_id`, for sources that count them.
+    fn stats(&self, _account: Option<&str>) -> AppResult<Option<HashMap<String, Stats>>> {
+        Ok(None)
+    }
+
+    /// `None` if there is nothing reliable on this computer.
+    fn achievements(
+        &self,
+        _game: &Game,
+        _account: Option<&str>,
+        _language: &str,
+    ) -> AppResult<Option<Achievements>> {
+        Ok(None)
+    }
 }
 
 pub fn source(id: SourceId) -> &'static dyn GameSource {

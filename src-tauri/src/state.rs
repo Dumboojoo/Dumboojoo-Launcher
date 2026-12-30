@@ -5,12 +5,23 @@ use std::{
 
 use rusqlite::Connection;
 
-use crate::{db, errors::AppResult, library::images::ImageStore};
+use crate::{
+    artwork::{Picks, key::KeyStore},
+    db,
+    errors::AppResult,
+    library::images::ImageStore,
+    playtime::Tracker,
+};
 
 pub struct AppState {
     pub data_dir: PathBuf,
     pub log_dir: PathBuf,
     artwork_dir: PathBuf,
+    pub tracker: Tracker,
+    pub picks: Picks,
+    pub key: KeyStore,
+    /// Only one search for missing pictures runs at a time.
+    pub artwork_search: Mutex<()>,
     connection: Mutex<Option<Connection>>,
 }
 
@@ -20,6 +31,10 @@ impl AppState {
             artwork_dir: data_dir.join("artwork"),
             data_dir,
             log_dir,
+            tracker: Tracker::default(),
+            picks: Picks::default(),
+            key: KeyStore::default(),
+            artwork_search: Mutex::new(()),
             connection: Mutex::new(None),
         }
     }

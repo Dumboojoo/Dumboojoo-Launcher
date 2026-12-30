@@ -1,6 +1,6 @@
 import type { Game, SourceId } from "./types";
 
-export type SortKey = "name" | "lastPlayed" | "added";
+export type SortKey = "name" | "lastPlayed" | "playtime" | "added";
 export type Scope = "all" | "favorites" | { collection: number } | { source: SourceId };
 
 function normalise(text: string): string {
@@ -37,6 +37,9 @@ export function selectGames(
     .sort((a, b) => {
       if (sort === "lastPlayed") {
         return (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0) || compareNames(a, b);
+      }
+      if (sort === "playtime") {
+        return b.playtimeMinutes - a.playtimeMinutes || compareNames(a, b);
       }
       if (sort === "added") return b.addedAt - a.addedAt || compareNames(a, b);
       return compareNames(a, b);

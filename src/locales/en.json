@@ -24,7 +24,8 @@
     "save": "Save",
     "startAsAdmin": "Start as administrator",
     "addGames": "Add games",
-    "importAgain": "Import again"
+    "importAgain": "Import again",
+    "openSettings": "Open settings"
   },
   "window": {
     "close": "Close window",
@@ -79,7 +80,8 @@
       "added": "Newly added",
       "label": "Sort by",
       "lastPlayed": "Recently played",
-      "name": "Name"
+      "name": "Name",
+      "playtime": "Playtime"
     },
     "sources": {
       "epic": "Epic Games",
@@ -118,7 +120,30 @@
     "workingDir": "Working folder",
     "yes": "Yes",
     "playtime": "Playtime",
-    "notInstalled": "This game was not found. If it is on an external drive, connect it. Otherwise install the game in {launcher} and import it again."
+    "notInstalled": "This game was not found. If it is on an external drive, connect it. Otherwise install the game in {launcher} and import it again.",
+    "running": "Running",
+    "runningSince": "Running for {time}",
+    "runningNow": "Just started",
+    "stopMeasuring": "Stop measuring",
+    "playtimeSteam": "According to Steam. Updated as soon as Steam has saved it.",
+    "playtimeMeasured": "Measured by {app}",
+    "playtimeEpic": "Measured by {app} since the import, because Epic does not store playtime on this device.",
+    "playtimeWithPrevious": "Measured by {app}, including {time} from before",
+    "playtimeNone": "None yet",
+    "achievements": {
+      "title": "Achievements",
+      "count": "{unlocked} of {total}",
+      "unavailable": "Not available",
+      "unavailableSteam": "Steam has not stored any achievements for this game on this device.",
+      "unavailableOther": "{launcher} does not store achievements on this device.",
+      "hidden": "Hidden achievement",
+      "hiddenText": "You will see it once you have unlocked it.",
+      "unlockedOn": "Unlocked: {date}",
+      "unlocked": "Unlocked",
+      "rarity": "{percent} of players have it",
+      "showAll": "Show all",
+      "showLess": "Show less"
+    }
   },
   "add": {
     "addTitle": "Add game",
@@ -139,9 +164,22 @@
     "pickTitle": "Choose the game file",
     "removeImage": "Remove image",
     "resetFolder": "Reset",
-    "willReplace": "New image chosen",
     "workingDir": "Working folder",
-    "workingDirDefault": "Folder of the game file"
+    "workingDirDefault": "Folder of the game file",
+    "logo": "Logo",
+    "icon": "Icon",
+    "pictures": "Pictures",
+    "dropHint": "You can also drag pictures here from a folder.",
+    "suggestions": "Suggestions",
+    "suggestionsFor": "Suggestions for {kind}",
+    "suggestionsLoading": "Loading suggestions …",
+    "suggestionsNone": "SteamGridDB has no pictures for this.",
+    "suggestionsGame": "Game found",
+    "suggestionsCredit": "Pictures from SteamGridDB",
+    "suggestion": "Suggestion {number}",
+    "previousPlaytime": "Previous playtime in hours",
+    "previousPlaytimeText": "Time you played before using {app}. It is added to the total.",
+    "previousPlaytimeInvalid": "Enter a number, for example 12.5."
   },
   "import": {
     "account": "Which Steam account should be used?",
@@ -188,7 +226,30 @@
     "repository": "Project on GitHub",
     "version": "Version {version}",
     "import": "Import games",
-    "importText": "Importing again updates your games. Your own names and pictures stay."
+    "importText": "Importing again updates your games. Your own names and pictures stay.",
+    "appearance": "Appearance",
+    "coverColors": "Colors from the cover",
+    "coverColorsText": "Accents and background take on the colors of the selected game.",
+    "artwork": "Pictures from the web",
+    "artworkSwitch": "Look for missing pictures on SteamGridDB",
+    "artworkText": "For this, the names or Steam numbers of your games are sent to SteamGridDB. Everything else works just as well without it.",
+    "key": "API key",
+    "keyText": "You need a free key of your own: sign in on the SteamGridDB website, create an API key there and paste it here.",
+    "keyPage": "Get a key from SteamGridDB",
+    "keyPlaceholder": "Paste key here",
+    "keySave": "Save",
+    "keyTest": "Test key",
+    "keyTesting": "Testing …",
+    "keyWorks": "The key works.",
+    "keySaved": "The key works and has been saved.",
+    "keyDelete": "Delete key",
+    "keyDeleted": "The key has been deleted.",
+    "keyStored": "Your key is in the secure key store of this system.",
+    "keySession": "This system has no key store that can be reached. The key is only valid until you close {app}.",
+    "artworkLoaded": {
+      "one": "Pictures were loaded for {count} game.",
+      "other": "Pictures were loaded for {count} games."
+    }
   },
   "errors": {
     "title": "An error has occurred",
@@ -221,7 +282,9 @@
       "SOURCE_FILE": "This file of {launcher} could not be read: {path}",
       "SOURCE_FOLDER": "This game folder of {launcher} cannot be reached: {path}",
       "SOURCE_SCAN": "The games of {launcher} could not be searched.",
-      "GAME_IMPORT": "{game} could not be imported."
+      "GAME_IMPORT": "{game} could not be imported.",
+      "ARTWORK_ONLINE": "SteamGridDB could not be used.",
+      "KEY_DELETE": "The key could not be deleted from the key store."
     },
     "causes": {
       "arguments_invalid": "A quotation mark is missing in the launch options.",
@@ -245,7 +308,12 @@
       "folder_not_found": "The folder was not found.",
       "launcher_missing": "{launcher} was not found on this device.",
       "not_installed": "The game is no longer installed.",
-      "game_vanished": "The game was no longer found during the search."
+      "game_vanished": "The game was no longer found during the search.",
+      "offline": "There is no internet connection, or the service does not respond.",
+      "service_problem": "The service sent an unexpected answer.",
+      "too_many_requests": "The service received too many requests in a short time.",
+      "key_missing": "No API key is saved.",
+      "key_rejected": "The API key is not valid."
     },
     "hints": {
       "COLLECTION_DUPLICATE": "Choose another name.",
@@ -276,7 +344,12 @@
       "folder_not_found": "Check in the other launcher whether the game is still installed, then import again.",
       "launcher_missing": "Install {launcher}, start it once and try again.",
       "not_installed": "Install it in {launcher} and try again.",
-      "game_vanished": "Check that the drive is connected and the game is still installed, then import again."
+      "game_vanished": "Check that the drive is connected and the game is still installed, then import again.",
+      "offline": "Check your internet connection and try again.",
+      "service_problem": "Try again later.",
+      "too_many_requests": "Wait a few minutes and try again.",
+      "key_missing": "Enter your key in the settings.",
+      "key_rejected": "Copy the complete key from the SteamGridDB website again."
     }
   }
 }

@@ -21,7 +21,12 @@ Die Spiele auf den Bildern sind erfunden.
 - Installierte Spiele von Epic Games importieren, aus dem alten und dem neuen Epic-Launcher
 - Einzelne Spiele hinzufügen: `.exe` unter Windows, `.app` unter macOS, ausführbare Dateien und AppImages unter Linux
 - Namensvorschlag aus dem Spielordner, den du ändern kannst
-- Eigenes Cover und Hintergrundbild, Startparameter, Arbeitsordner (Windows und Linux), Start als Administrator (Windows)
+- Spielzeit: bei einzelnen Spielen und Epic-Spielen selbst gemessen, bei Steam-Spielen von Steam übernommen. Bei einzelnen Spielen kannst du frühere Stunden eintragen
+- Steam-Achievements aus lokalen Dateien, mit Datum und Seltenheit
+- Eigenes Cover, Hintergrundbild, Logo und Icon, per Dateiauswahl oder Hineinziehen
+- Auf Wunsch: fehlende Bilder und Vorschläge von [SteamGridDB](https://www.steamgriddb.com), mit deinem eigenen kostenlosen API-Key
+- Die Oberfläche nimmt die Farben vom Cover des gewählten Spiels an, das lässt sich abschalten
+- Startparameter, Arbeitsordner (Windows und Linux), Start als Administrator (Windows)
 - Bibliothek mit Suche, Favoriten, Sammlungen, Sortierung und Filter nach Quelle
 - Startseite mit deinen zuletzt gespielten Spielen
 - Klare Fehlermeldungen, die sagen, was passiert ist und was du tun kannst
@@ -29,7 +34,7 @@ Die Spiele auf den Bildern sind erfunden.
 
 ## Geplant
 
-Eigene Spielzeiterfassung, Achievements, Statistiken, Controller-Modus, Schnellstart, Mods, Sicherung und automatische Updates.
+Statistiken, eigene Achievements, Controller-Modus, Schnellstart, Mods, Sicherung und automatische Updates.
 
 ## Installation
 
@@ -58,7 +63,9 @@ Mach das nur bei Dateien aus diesem Repository.
 
 ## Deine Daten
 
-Alles bleibt auf deinem Gerät. Der Launcher verändert oder löscht niemals Spieldateien.
+Deine Bibliothek bleibt auf deinem Gerät. Der Launcher verändert oder löscht niemals Spieldateien.
+
+Ins Internet geht er nur, wenn du SteamGridDB in den Einstellungen einschaltest. Dann werden die Namen oder Steam-Nummern deiner Spiele dorthin geschickt, um Bilder zu finden. Dein API-Key liegt im Schlüsselspeicher deines Systems.
 
 ## Mitmachen
 

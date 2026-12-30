@@ -1,0 +1,415 @@
+//! Measures how long games run. Only works while something was started: without a
+//! running game the thread sleeps and costs nothing.
+
+mod matching;
+mod watch;
+
+use std::{
+    sync::{Condvar, Mutex, MutexGuard, PoisonError},
+    thread,
+    time::Duration,
+};
+
+use serde::Serialize;
+use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+use tauri::{AppHandle, Emitter, Manager};
+
+use self::{
+    matching::{Process, Target},
+    watch::{Phase, START_LIMIT, START_LIMIT_LAUNCHER, Step},
+};
+use crate::{
+    errors::{AppError, AppResult},
+    library::{Game, Library, now},
+    platform,
+    sources::SourceId,
+    state::AppState,
+};
+
+/// Sent to the interface whenever a game starts or ends.
+const EVENT: &str = "playing";
+/// File systems and processes round their times differently.
+const TOLERANCE: i64 = 3;
+
+struct Watched {
+    game: i64,
+    target: Target,
+    phase: Phase,
+    session: Option<i64>,
+    /// What the library knows about the programs of the game.
+    noted: String,
+}
+
+#[derive(Default)]
+pub struct Tracker {
+    watched: Mutex<Vec<Watched>>,
+    changed: Condvar,
+    resumed: Mutex<bool>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Running {
+    game_id: i64,
+    started_at: i64,
+}
+
+#[derive(Clone, Serialize)]
+struct Playing {
+    running: Vec<Running>,
+    /// Games whose playtime has changed.
+    changed: Vec<Game>,
+}
+
+impl Tracker {
+    fn lock(&self) -> MutexGuard<'_, Vec<Watched>> {
+        self.watched.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Waits for a game that was started at `since` to appear.
+    pub fn expect(&self, game: &Game, since: i64, root: Option<u32>) {
+        let mut watched = self.lock();
+        if watched
+            .iter()
+            .any(|one| one.game == game.id && one.session.is_some())
+        {
+            return;
+        }
+        watched.retain(|one| one.game != game.id);
+        let limit = match game.source {
+            SourceId::Manual => START_LIMIT,
+            SourceId::Steam | SourceId::Epic => START_LIMIT_LAUNCHER,
+        };
+        watched.push(Watched {
+            game: game.id,
+            target: target(game).started(since - TOLERANCE, root),
+            phase: Phase::Waiting {
+                until: now() + limit,
+            },
+            session: None,
+            noted: String::new(),
+        });
+        self.changed.notify_all();
+    }
+
+    pub fn running(&self) -> Vec<Running> {
+        running(&self.lock())
+    }
+
+    /// Stops measuring, for example because a helper program never ends.
+    pub fn stop(&self, app: &AppHandle, game: i64) -> AppResult<()> {
+        let stopped = {
+            let mut watched = self.lock();
+            let index = watched.iter().position(|one| one.game == game);
+            index.map(|index| watched.swap_remove(index))
+        };
+        let Some(session) = stopped.and_then(|one| one.session) else {
+            return Ok(());
+        };
+        let game = app.state::<AppState>().with_db(|db| {
+            let library = Library::new(db);
+            library.end_session(session, now())?;
+            library.game(game)
+        })?;
+        self.announce(app, vec![game]);
+        Ok(())
+    }
+
+    /// A removed game takes its sessions with it.
+    pub fn forget(&self, app: &AppHandle, game: i64) {
+        self.lock().retain(|one| one.game != game);
+        self.announce(app, Vec::new());
+    }
+
+    /// Writes down that games were still running when the launcher was closed.
+    pub fn note_all(&self, state: &AppState) {
+        let sessions: Vec<i64> = self.lock().iter().filter_map(|one| one.session).collect();
+        if sessions.is_empty() {
+            return;
+        }
+        let noted = state.with_db(|db| {
+            sessions
+                .iter()
+                .try_for_each(|session| Library::new(db).touch_session(*session, now()))
+        });
+        if let Err(error) = noted {
+            error.log();
+        }
+    }
+
+    /// Continues or closes sessions from before a restart, and starts measuring.
+    pub fn start(app: &AppHandle) -> AppResult<()> {
+        let state = app.state::<AppState>();
+        let tracker = &state.tracker;
+        let mut resumed = tracker
+            .resumed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if *resumed {
+            return Ok(());
+        }
+        let sessions = state.with_db(|db| Library::new(db).open_sessions())?;
+        if !sessions.is_empty() {
+            let processes = Scanner::new().map(|mut scanner| scanner.scan());
+            for open in sessions {
+                let game = state.with_db(|db| Library::new(db).game(open.game));
+                let mut target = game.ok().map(|game| target(&game));
+                let still_running =
+                    target
+                        .as_mut()
+                        .zip(processes.as_deref())
+                        .is_some_and(|(target, processes)| {
+                            target.resume(open.started_at, &open.processes, processes)
+                        });
+                match target {
+                    Some(target) if still_running => tracker.lock().push(Watched {
+                        game: open.game,
+                        target,
+                        phase: Phase::playing(open.started_at, now()),
+                        session: Some(open.id),
+                        noted: open.processes,
+                    }),
+                    _ => state
+                        .with_db(|db| Library::new(db).end_session(open.id, open.last_seen_at))?,
+                }
+            }
+        }
+        *resumed = true;
+        let app = app.clone();
+        thread::Builder::new()
+            .name("playtime".into())
+            .spawn(move || run(&app))
+            .map(drop)
+            .map_err(|error| AppError::from_io(crate::errors::ErrorCode::Internal, &error))
+    }
+
+    fn announce(&self, app: &AppHandle, changed: Vec<Game>) {
+        let playing = Playing {
+            running: self.running(),
+            changed,
+        };
+        if let Err(error) = app.emit(EVENT, playing) {
+            log::warn!("Could not tell the interface about a running game: {error}");
+        }
+    }
+}
+
+fn running(watched: &[Watched]) -> Vec<Running> {
+    watched
+        .iter()
+        .filter_map(|one| match one.phase {
+            Phase::Playing { started_at, .. } => Some(Running {
+                game_id: one.game,
+                started_at,
+            }),
+            Phase::Waiting { .. } => None,
+        })
+        .collect()
+}
+
+fn target(game: &Game) -> Target {
+    Target::new(
+        game.install_dir.as_deref(),
+        game.exec_path.as_deref(),
+        (game.source == SourceId::Steam).then_some(game.source_id.as_str()),
+    )
+}
+
+fn run(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let tracker = &state.tracker;
+    let mut scanner = None;
+    loop {
+        {
+            let mut watched = tracker.lock();
+            if watched.is_empty() {
+                // The list of all programs is only needed while a game runs.
+                scanner = None;
+            }
+            while watched.is_empty() {
+                watched = tracker
+                    .changed
+                    .wait(watched)
+                    .unwrap_or_else(PoisonError::into_inner);
+            }
+        }
+        if scanner.is_none() {
+            scanner = Scanner::new();
+        }
+        let Some(scanner) = scanner.as_mut() else {
+            // Without the list nothing can be measured, and nothing is made up.
+            tracker.lock().clear();
+            continue;
+        };
+        let processes = scanner.scan();
+        let steam_app = platform::running_steam_app().filter(|_| {
+            processes
+                .iter()
+                .any(|one| one.name.eq_ignore_ascii_case("steam.exe"))
+        });
+
+        let mut changed = Vec::new();
+        let mut news = false;
+        let waiting = {
+            let mut watched = tracker.lock();
+            watched.retain_mut(|one| {
+                let seen = one.target.is_running(&processes)
+                    || steam_app.is_some_and(|app| one.target.is_steam_app(app));
+                let step = one.phase.step(now(), seen);
+                news |= !matches!(step, Step::Nothing | Step::Note(_) | Step::GiveUp);
+                match apply(&state, one, step) {
+                    Ok(game) => changed.extend(game),
+                    Err(error) => {
+                        error.log();
+                        return false;
+                    }
+                }
+                step != Step::GiveUp
+            });
+            watched
+                .iter()
+                .any(|one| matches!(one.phase, Phase::Waiting { .. }))
+        };
+        if news {
+            tracker.announce(app, changed);
+        }
+        let pause = Duration::from_secs(if waiting { 1 } else { 3 });
+        let watched = tracker.lock();
+        // Wakes up early if another game is started.
+        drop(tracker.changed.wait_timeout(watched, pause));
+    }
+}
+
+/// Writes a step to the library. Returns the game if its playtime has changed.
+fn apply(state: &AppState, one: &mut Watched, step: Step) -> AppResult<Option<Game>> {
+    let known = one.target.known();
+    let news = known != one.noted;
+    if step == Step::Nothing && !(news && one.session.is_some()) {
+        return Ok(None);
+    }
+    state.with_db(|db| {
+        let library = Library::new(db);
+        let end = |session: Option<i64>, at: i64| -> AppResult<Option<Game>> {
+            let Some(session) = session else {
+                return Ok(None);
+            };
+            library.end_session(session, at)?;
+            library.game(one.game).map(Some)
+        };
+        let result = match step {
+            Step::Nothing | Step::GiveUp => Ok(None),
+            Step::Start(at) => {
+                one.noted.clear();
+                one.session = Some(library.start_session(one.game, at)?);
+                Ok(None)
+            }
+            Step::Note(at) => {
+                if let Some(session) = one.session {
+                    library.touch_session(session, at)?;
+                }
+                Ok(None)
+            }
+            Step::End(at) => end(one.session.take(), at),
+            Step::Split { end: at, start } => {
+                let game = end(one.session.take(), at)?;
+                one.session = Some(library.start_session(one.game, start)?);
+                one.noted.clear();
+                Ok(game)
+            }
+        };
+        if let Some(session) = one.session
+            && known != one.noted
+        {
+            library.set_session_processes(session, &known)?;
+            one.noted = known;
+        }
+        result
+    })
+}
+
+/// Lists the running programs of this computer. Nothing of it is stored.
+struct Scanner {
+    system: System,
+    own_id: u32,
+}
+
+impl Scanner {
+    fn new() -> Option<Self> {
+        System::new()
+            .map(|system| Self {
+                system,
+                own_id: std::process::id(),
+            })
+            .inspect_err(|error| log::error!("Running programs cannot be listed: {error}"))
+            .ok()
+    }
+
+    fn scan(&mut self) -> Vec<Process> {
+        let mut wanted = ProcessRefreshKind::nothing()
+            .with_exe(UpdateKind::OnlyIfNotSet)
+            .without_tasks();
+        if platform::STEAM_APP_IN_COMMAND {
+            wanted = wanted.with_cmd(UpdateKind::OnlyIfNotSet);
+        }
+        self.system
+            .refresh_processes_specifics(ProcessesToUpdate::All, true, wanted);
+        self.system
+            .processes()
+            .values()
+            .filter(|process| process.pid().as_u32() != self.own_id)
+            .map(|process| Process {
+                id: process.pid().as_u32(),
+                parent: process.parent().map(|parent| parent.as_u32()),
+                started_at: process.start_time().cast_signed(),
+                name: process.name().to_string_lossy().into_owned(),
+                file: process
+                    .exe()
+                    .filter(|file| !file.as_os_str().is_empty())
+                    .map(Into::into),
+                steam_app: steam_app(process.cmd()),
+            })
+            .collect()
+    }
+}
+
+/// On Linux, Steam starts every game through a program that names its number:
+/// `reaper SteamLaunch AppId=10 -- …`
+fn steam_app(command: &[std::ffi::OsString]) -> Option<String> {
+    let start = command.iter().position(|part| part == "SteamLaunch")?;
+    command
+        .get(start + 1)?
+        .to_str()?
+        .strip_prefix("AppId=")
+        .map(str::to_owned)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sees_a_real_program_start_and_end() {
+        let file = std::env::current_exe().unwrap();
+        let mut scanner = Scanner::new().unwrap();
+        scanner.own_id = 0;
+        let processes = scanner.scan();
+        let own = processes
+            .iter()
+            .find(|process| process.id == std::process::id())
+            .unwrap();
+        assert!(own.started_at <= now() && own.started_at > now() - 3600);
+        let mut target = Target::new(None, Some(&file), None).started(now(), None);
+        assert!(target.is_running(&processes), "{own:?}");
+        scanner.own_id = std::process::id();
+        assert!(!target.is_running(&scanner.scan()));
+    }
+
+    #[test]
+    fn reads_the_steam_number_from_a_command() {
+        let command = |parts: &[&str]| parts.iter().map(Into::into).collect::<Vec<_>>();
+        let reaper = command(&["/steam/reaper", "SteamLaunch", "AppId=10", "--", "game"]);
+        assert_eq!(steam_app(&reaper).as_deref(), Some("10"));
+        assert_eq!(steam_app(&command(&["game", "SteamLaunch"])), None);
+        assert_eq!(steam_app(&[]), None);
+    }
+}

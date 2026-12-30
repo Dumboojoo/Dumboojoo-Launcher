@@ -1,0 +1,129 @@
+//! Everything the interface can ask for. Kept thin: the work is done elsewhere.
+
+pub mod artwork;
+pub mod games;
+pub mod import;
+pub mod playtime;
+
+use std::{
+    panic::{AssertUnwindSafe, catch_unwind},
+    path::Path,
+};
+
+use serde::Serialize;
+use tauri::{AppHandle, State};
+
+use crate::{
+    brand,
+    errors::{AppError, AppResult, Cause, ErrorCode, redact},
+    logging, platform,
+    playtime::Tracker,
+    settings::{self, Settings},
+    state::AppState,
+};
+
+type AppStateRef<'a> = State<'a, AppState>;
+
+/// Logs every error, and turns a bug into an error message instead of a crash.
+fn guarded<T>(work: impl FnOnce() -> AppResult<T>) -> AppResult<T> {
+    catch_unwind(AssertUnwindSafe(work))
+        .unwrap_or_else(|_| Err(AppError::new(ErrorCode::Internal, Cause::Unknown)))
+        .inspect_err(AppError::log)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    name: &'static str,
+    author: &'static str,
+    version: String,
+    repository_url: &'static str,
+    platform: &'static str,
+    can_run_as_admin: bool,
+    can_set_working_dir: bool,
+    game_file_extensions: &'static [&'static str],
+}
+
+#[tauri::command]
+pub fn app_info(app: AppHandle) -> AppInfo {
+    AppInfo {
+        name: brand::APP_NAME,
+        author: brand::AUTHOR,
+        version: app.package_info().version.to_string(),
+        repository_url: brand::REPOSITORY_URL,
+        platform: platform::NAME,
+        can_run_as_admin: platform::CAN_RUN_AS_ADMIN,
+        can_set_working_dir: platform::CAN_SET_WORKING_DIR,
+        game_file_extensions: platform::GAME_FILE_EXTENSIONS,
+    }
+}
+
+/// Opens the database, so that a problem is known before anything is shown.
+#[tauri::command(async)]
+pub fn startup_check(app: AppHandle, state: AppStateRef) -> AppResult<()> {
+    guarded(|| {
+        state.with_db(|_| Ok(()))?;
+        // Without the measuring, everything else still works.
+        if let Err(error) = Tracker::start(&app) {
+            error.log();
+        }
+        Ok(())
+    })
+}
+
+#[tauri::command(async)]
+pub fn get_settings(state: AppStateRef) -> AppResult<Settings> {
+    guarded(|| state.with_db(settings::load))
+}
+
+#[tauri::command(async)]
+pub fn set_language(state: AppStateRef, language: String) -> AppResult<()> {
+    guarded(|| state.with_db(|db| settings::set_language(db, &language)))
+}
+
+#[tauri::command(async)]
+pub fn open_log_file(state: AppStateRef) -> AppResult<()> {
+    guarded(|| {
+        let file = state.log_dir.join(logging::FILE_NAME);
+        platform::open(file.as_os_str()).map_err(|error| folder_error(&file, error))
+    })
+}
+
+#[tauri::command(async)]
+pub fn open_data_folder(state: AppStateRef) -> AppResult<()> {
+    guarded(|| {
+        let folder = &state.data_dir;
+        platform::open(folder.as_os_str()).map_err(|error| folder_error(folder, error))
+    })
+}
+
+fn folder_error(path: &Path, error: impl ToString) -> AppError {
+    AppError::new(ErrorCode::FolderOpen, Cause::Unknown)
+        .path(path)
+        .details(error)
+}
+
+#[tauri::command(async)]
+pub fn set_cover_colors(state: AppStateRef, enabled: bool) -> AppResult<()> {
+    guarded(|| state.with_db(|db| settings::set_cover_colors(db, enabled)))
+}
+
+/// Takes no address from the interface, so nothing else can be opened with it.
+#[tauri::command(async)]
+pub fn open_repository() -> AppResult<()> {
+    guarded(|| open_page(brand::REPOSITORY_URL))
+}
+
+fn open_page(url: &str) -> AppResult<()> {
+    platform::open(url.as_ref()).map_err(|error| {
+        AppError::new(ErrorCode::LinkOpen, Cause::Unknown)
+            .with("url", url)
+            .details(error)
+    })
+}
+
+#[tauri::command(async)]
+pub fn report_frontend_error(message: String) {
+    let short: String = message.chars().take(2000).collect();
+    log::error!("Interface: {}", redact(&short));
+}

@@ -20,6 +20,11 @@ pub const CAN_RUN_AS_ADMIN: bool = false;
 /// macOS starts apps itself and always uses its own working folder.
 pub const CAN_SET_WORKING_DIR: bool = false;
 pub const EPIC_MISSING: Cause = Cause::LauncherMissing;
+pub const STEAM_APP_IN_COMMAND: bool = false;
+
+pub fn running_steam_app() -> Option<u32> {
+    None
+}
 
 pub fn check_game_file(path: &Path) -> Result<(), Cause> {
     if let Some(cause) = missing_cause(path) {
@@ -92,7 +97,8 @@ pub fn configure_window<'a, R: Runtime, M: tauri::Manager<R>>(
 }
 
 /// `open` hands the app to macOS and returns at once, so its result can be awaited.
-pub fn start(program: &Program) -> Result<(), StartError> {
+/// macOS starts the game itself, so its process id is not known.
+pub fn start(program: &Program) -> Result<Option<u32>, StartError> {
     let arguments = split_arguments(&program.arguments)?;
     let mut command = Command::new("/usr/bin/open");
     command.arg("-a").arg(&program.file);
@@ -103,7 +109,7 @@ pub fn start(program: &Program) -> Result<(), StartError> {
         .output()
         .map_err(|error| StartError::new(Cause::from_io(&error), error))?;
     if output.status.success() {
-        return Ok(());
+        return Ok(None);
     }
     Err(StartError::new(
         Cause::Unknown,

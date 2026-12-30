@@ -5,17 +5,41 @@ use crate::errors::{AppError, AppResult, Cause, ErrorCode};
 
 const LANGUAGE: &str = "language";
 const STEAM_ACCOUNT: &str = "steam_account";
+const COVER_COLORS: &str = "cover_colors";
+const STEAM_GRID_DB: &str = "steam_grid_db";
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     /// `None` until the user has chosen one on the first start.
     pub language: Option<String>,
+    /// Colours the interface like the cover of the selected game.
+    pub cover_colors: bool,
+    /// Looks for missing pictures on the web. Off until the user wants it.
+    pub steam_grid_db: bool,
 }
 
 pub fn load(connection: &Connection) -> AppResult<Settings> {
-    let language = read(connection, LANGUAGE)?;
-    Ok(Settings { language })
+    Ok(Settings {
+        language: read(connection, LANGUAGE)?,
+        cover_colors: read(connection, COVER_COLORS)?.as_deref() != Some(OFF),
+        steam_grid_db: read(connection, STEAM_GRID_DB)?.as_deref() == Some(ON),
+    })
+}
+
+pub fn set_cover_colors(connection: &Connection, enabled: bool) -> AppResult<()> {
+    write(connection, COVER_COLORS, switch(enabled))
+}
+
+pub fn set_steam_grid_db(connection: &Connection, enabled: bool) -> AppResult<()> {
+    write(connection, STEAM_GRID_DB, switch(enabled))
+}
+
+const ON: &str = "on";
+const OFF: &str = "off";
+
+fn switch(enabled: bool) -> &'static str {
+    if enabled { ON } else { OFF }
 }
 
 /// The Steam account whose playtimes are imported.
@@ -62,6 +86,17 @@ pub fn set_language(connection: &Connection, language: &str) -> AppResult<()> {
 mod tests {
     use super::*;
     use crate::db;
+
+    #[test]
+    fn switches_have_a_default() {
+        let connection = db::open_in_memory();
+        let settings = load(&connection).unwrap();
+        assert!(settings.cover_colors && !settings.steam_grid_db);
+        set_cover_colors(&connection, false).unwrap();
+        set_steam_grid_db(&connection, true).unwrap();
+        let settings = load(&connection).unwrap();
+        assert!(!settings.cover_colors && settings.steam_grid_db);
+    }
 
     #[test]
     fn remembers_the_language() {

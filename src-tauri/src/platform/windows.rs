@@ -18,7 +18,8 @@ use windows_sys::Win32::{
         COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
     },
     System::Registry::{
-        HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW,
+        HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD,
+        RRF_RT_REG_SZ, RegGetValueW,
     },
     UI::{
         Shell::{SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW},
@@ -36,6 +37,29 @@ pub const GAME_FILE_EXTENSIONS: &[&str] = &["exe"];
 pub const CAN_RUN_AS_ADMIN: bool = true;
 pub const CAN_SET_WORKING_DIR: bool = true;
 pub const EPIC_MISSING: Cause = Cause::LauncherMissing;
+/// Steam says it in the registry instead.
+pub const STEAM_APP_IN_COMMAND: bool = false;
+
+/// The number of the Steam game that is running. Only right while Steam runs.
+pub fn running_steam_app() -> Option<u32> {
+    let (key, value) = (wide(r"Software\Valve\Steam"), wide("RunningAppID"));
+    let mut app = 0_u32;
+    let mut bytes = size_of::<u32>() as u32;
+    // SAFETY: both names are NUL-terminated, and `bytes` holds the size of `app`.
+    // All of them live until the call returns.
+    let result = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            key.as_ptr(),
+            value.as_ptr(),
+            RRF_RT_REG_DWORD,
+            ptr::null_mut(),
+            (&raw mut app).cast(),
+            &mut bytes,
+        )
+    };
+    (result == ERROR_SUCCESS && app != 0).then_some(app)
+}
 
 pub fn check_game_file(path: &Path) -> Result<(), Cause> {
     if let Some(cause) = missing_cause(path) {
@@ -148,9 +172,10 @@ pub fn configure_window<'a, R: Runtime, M: tauri::Manager<R>>(
     builder.decorations(false).shadow(true)
 }
 
-pub fn start(program: &Program) -> Result<(), StartError> {
+/// Returns the id of the new program if it is known.
+pub fn start(program: &Program) -> Result<Option<u32>, StartError> {
     if program.as_admin {
-        return start_as_admin(program);
+        return start_as_admin(program).map(|()| None);
     }
     let mut command = Command::new(&program.file);
     // Windows programs split their command line themselves, so it is passed on as typed.
@@ -162,7 +187,7 @@ pub fn start(program: &Program) -> Result<(), StartError> {
     command
         .creation_flags(CREATE_NEW_CONSOLE)
         .spawn()
-        .map(drop)
+        .map(|child| Some(child.id()))
         .map_err(|error| StartError::new(start_cause(&error), error))
 }
 

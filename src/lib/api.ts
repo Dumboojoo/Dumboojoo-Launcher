@@ -1,17 +1,23 @@
 import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
+  Achievements,
   AppError,
   AppInfo,
   Collection,
+  Colors,
   Game,
   GameFileSuggestion,
   GameForm,
   ImportPreview,
   ImportProgress,
   ImportReport,
+  KeyStatus,
   LauncherId,
+  PictureKind,
+  Running,
   Settings,
+  Suggestions,
 } from "./types";
 
 export const api = {
@@ -19,6 +25,7 @@ export const api = {
   startupCheck: () => invoke<void>("startup_check"),
   getSettings: () => invoke<Settings>("get_settings"),
   setLanguage: (language: string) => invoke<void>("set_language", { language }),
+  setCoverColors: (enabled: boolean) => invoke<void>("set_cover_colors", { enabled }),
   listGames: () => invoke<Game[]>("list_games"),
   checkGameFiles: () => invoke<number[]>("check_game_files"),
   inspectGameFile: (path: string) => invoke<GameFileSuggestion>("inspect_game_file", { path }),
@@ -39,6 +46,25 @@ export const api = {
   removeGame: (id: number) => invoke<void>("remove_game", { id }),
   setFavorite: (id: number, favorite: boolean) => invoke<void>("set_favorite", { id, favorite }),
   launchGame: (id: number) => invoke<Game>("launch_game", { id }),
+  gameAchievements: (id: number, language: string) =>
+    invoke<Achievements | null>("game_achievements", { id, language }),
+  gameColors: (id: number) => invoke<Colors | null>("game_colors", { id }),
+  runningGames: () => invoke<Running[]>("running_games"),
+  stopMeasuring: (id: number) => invoke<void>("stop_measuring", { id }),
+  refreshPlaytimes: () => invoke<Game[]>("refresh_playtimes"),
+  pickPicture: (path: string) => invoke<string>("pick_picture", { path }),
+  suggestPictures: (kind: PictureKind, id: number | null, name: string, chosen: number | null) =>
+    invoke<Suggestions>("suggest_pictures", { kind, id, name, chosen }),
+  loadMissingPictures: (found: (game: Game) => void) => {
+    const onGame = new Channel<Game>(found);
+    return invoke<number>("load_missing_pictures", { onGame });
+  },
+  setSteamGridDb: (enabled: boolean) => invoke<void>("set_steam_grid_db", { enabled }),
+  artworkKeyStatus: () => invoke<KeyStatus>("artwork_key_status"),
+  testArtworkKey: (key: string | null) => invoke<void>("test_artwork_key", { key }),
+  saveArtworkKey: (key: string) => invoke<KeyStatus>("save_artwork_key", { key }),
+  deleteArtworkKey: () => invoke<KeyStatus>("delete_artwork_key"),
+  openArtworkKeyPage: () => invoke<void>("open_artwork_key_page"),
   openGameFolder: (id: number) => invoke<void>("open_game_folder", { id }),
   listCollections: () => invoke<Collection[]>("list_collections"),
   createCollection: (name: string) => invoke<Collection>("create_collection", { name }),
@@ -55,6 +81,11 @@ export const api = {
 
 export function artworkUrl(name: string): string {
   return convertFileSrc(name, "artwork");
+}
+
+/** A picture that was chosen but is not part of the library yet. */
+export function pickUrl(pick: string): string {
+  return `${convertFileSrc("pick", "artwork")}/${pick}`;
 }
 
 /** Resolves to `null` if the user closes the dialog. */

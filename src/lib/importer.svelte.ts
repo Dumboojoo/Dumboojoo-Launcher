@@ -3,6 +3,7 @@ import { api } from "./api";
 import { errors } from "./errors.svelte";
 import { i18n, tCount } from "./i18n.svelte";
 import { library } from "./library.svelte";
+import { online } from "./online.svelte";
 import { router } from "./router.svelte";
 import { toasts } from "./toasts.svelte";
 import type { ImportPreview, ImportProgress, ImportReport, LauncherId } from "./types";
@@ -88,6 +89,7 @@ class Importer {
       });
       await library.load();
       if (report.imported > 0) {
+        void online.loadMissing();
         toasts.show(tCount("import.done", report.imported));
         router.go({ name: "library" });
       }

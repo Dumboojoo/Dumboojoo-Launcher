@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDay, formatPlaytime } from "./format";
+import { formatDay, formatPercent, formatPlaytime, hoursText, parseHours } from "./format";
 import { placeholderLook } from "./placeholder";
 
 describe("formatDay", () => {
@@ -31,5 +31,32 @@ describe("formatPlaytime", () => {
     expect(formatPlaytime(45, "de")).toBe("45 Min.");
     expect(formatPlaytime(924, "de")).toBe("15,4 Std.");
     expect(formatPlaytime(16399, "en")).toBe("273 hr");
+  });
+});
+
+describe("typed hours", () => {
+  it("accept a comma and a point", () => {
+    expect(parseHours("12,5")).toBe(750);
+    expect(parseHours(" 12.5 ")).toBe(750);
+    expect(parseHours("")).toBe(0);
+  });
+
+  it("refuse everything else", () => {
+    for (const text of ["-1", "1.2.3", "ten", "1e9", "999999", ".", "Infinity"]) {
+      expect(parseHours(text), text).toBeUndefined();
+    }
+  });
+
+  it("stay the same after showing and saving them again", () => {
+    for (const minutes of [0, 1, 59, 100, 754, 60_001]) {
+      expect(parseHours(hoursText(minutes, "de"))).toBe(minutes);
+    }
+  });
+});
+
+describe("formatPercent", () => {
+  it("is exact only for rare things", () => {
+    expect(formatPercent(44.7, "en")).toBe("45%");
+    expect(formatPercent(1.25, "en")).toBe("1.3%");
   });
 });

@@ -1,10 +1,11 @@
 <script lang="ts">
   import Backdrop from "../components/Backdrop.svelte";
   import Cover from "../components/Cover.svelte";
+  import GameTitle from "../components/GameTitle.svelte";
   import Icon from "../components/Icon.svelte";
   import PlayButton from "../components/PlayButton.svelte";
   import { recentGames } from "../lib/filter";
-  import { formatDay } from "../lib/format";
+  import { formatDay, formatPlaytime } from "../lib/format";
   import { i18n, t } from "../lib/i18n.svelte";
   import { importer } from "../lib/importer.svelte";
   import { library } from "../lib/library.svelte";
@@ -35,7 +36,7 @@
   <Backdrop game={selected} />
   <main>
     <section class="hero">
-      <h1>{selected.name}</h1>
+      <GameTitle game={selected} tag="h1" />
       <p>
         {#if selected.missing}
           <span class="missing"><Icon name="warning" size={18} />{t("game.missing")}</span>
@@ -43,6 +44,11 @@
           {t("game.lastPlayed")}: {formatDay(selected.lastPlayedAt, i18n.locale)}
         {:else}
           {t("home.neverPlayed")}
+        {/if}
+        {#if selected.playtimeMinutes > 0}
+          <span class="playtime">
+            {t("game.playtime")}: {formatPlaytime(selected.playtimeMinutes, i18n.locale)}
+          </span>
         {/if}
       </p>
       <div class="actions">
@@ -98,7 +104,7 @@
     padding: 0 var(--dl-page);
   }
 
-  .hero h1 {
+  .hero :global(.title:not(.logo)) {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -117,6 +123,10 @@
     margin: 12px 0 22px;
     color: var(--dl-text);
     font-size: 16px;
+  }
+
+  .playtime {
+    margin-left: 22px;
   }
 
   .missing {

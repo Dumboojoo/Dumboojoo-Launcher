@@ -60,6 +60,17 @@ class LibraryStore {
     }
   }
 
+  /** Playtimes Steam has counted meanwhile. Problems are only in the log file. */
+  async refreshPlaytimes() {
+    const changed = await api.refreshPlaytimes().catch(() => []);
+    for (const game of changed) this.update(game);
+  }
+
+  /** Like `put`, but does not bring back a game that was just removed. */
+  update(game: Game) {
+    if (this.game(game.id)) this.put(game);
+  }
+
   async startAdding() {
     try {
       const path = await this.#pickGameFile();
@@ -126,8 +137,8 @@ class LibraryStore {
         launchArgs: game.launchArgs,
         workingDir: game.workingDir,
         runAsAdmin: true,
-        cover: { action: "keep" },
-        hero: { action: "keep" },
+        previousPlaytimeMinutes: game.previousPlaytimeMinutes,
+        pictures: {},
       });
       this.put(updated);
       await this.launch(updated);

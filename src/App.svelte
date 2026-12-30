@@ -17,7 +17,11 @@
   import { i18n, t } from "./lib/i18n.svelte";
   import { importer } from "./lib/importer.svelte";
   import { library } from "./lib/library.svelte";
+  import { online } from "./lib/online.svelte";
+  import { playing } from "./lib/playing.svelte";
+  import { recentGames } from "./lib/filter";
   import { router } from "./lib/router.svelte";
+  import { theme } from "./lib/theme.svelte";
   import GamePage from "./pages/GamePage.svelte";
   import Home from "./pages/Home.svelte";
   import Library from "./pages/Library.svelte";
@@ -28,6 +32,20 @@
   const page = $derived(router.page);
   const openGame = $derived(page.name === "game" ? library.game(page.id) : undefined);
 
+  /** The game whose colours the interface takes on. Lists stay neutral. */
+  const shownGame = $derived(
+    page.name === "home"
+      ? (library.game(library.selectedId) ?? recentGames(library.games, 1)[0])
+      : openGame,
+  );
+  $effect(() => void theme.show(shownGame));
+
+  /** After coming back, for example from a game. */
+  function refresh() {
+    void library.checkFiles();
+    void library.refreshPlaytimes();
+  }
+
   async function start() {
     phase = "starting";
     try {
@@ -35,9 +53,13 @@
       await api.startupCheck();
       const settings = await api.getSettings();
       i18n.use(settings.language ?? i18n.suggested());
+      theme.enabled = settings.coverColors;
       await library.load();
       phase = settings.language ? "ready" : "welcome";
       void library.checkFiles();
+      void library.refreshPlaytimes();
+      playing.start().catch((error) => errors.show(error));
+      online.start(settings.steamGridDb).catch((error) => errors.show(error));
     } catch (error) {
       phase = "failed";
       errors.show(error, () => [
@@ -58,7 +80,7 @@
   });
 </script>
 
-<svelte:window onfocus={() => phase === "ready" && library.checkFiles()} />
+<svelte:window onfocus={() => phase === "ready" && refresh()} />
 
 <div class="app">
   <div class="titlebar"><TitleBar navigation={phase === "ready"} /></div>

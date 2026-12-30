@@ -1,13 +1,16 @@
 <script lang="ts">
-  import { api, pickFile, pickFolder } from "../lib/api";
+  import { api, pickFolder } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { errors } from "../lib/errors.svelte";
-  import { t } from "../lib/i18n.svelte";
+  import { hoursText, parseHours } from "../lib/format";
+  import { i18n, t } from "../lib/i18n.svelte";
   import { library, type Editor } from "../lib/library.svelte";
   import { router } from "../lib/router.svelte";
-  import type { Game, ImageChange } from "../lib/types";
+  import { online } from "../lib/online.svelte";
+  import type { Game, GameForm } from "../lib/types";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
+  import PictureFields from "./PictureFields.svelte";
 
   let { editor }: { editor: NonNullable<Editor> } = $props();
 
@@ -25,15 +28,18 @@
   let launchArgs = $state(game?.launchArgs ?? "");
   let workingDir = $state(game?.workingDir ?? null);
   let runAsAdmin = $state(game?.runAsAdmin ?? false);
-  let images = $state<Record<"cover" | "hero", ImageChange>>({
-    cover: { action: "keep" },
-    hero: { action: "keep" },
-  });
+  let pictures = $state<GameForm["pictures"]>({});
+  const previous = game?.previousPlaytimeMinutes ?? 0;
+  const previousText = hoursText(previous, i18n.locale);
+  let hours = $state(previousText);
   let saving = $state(false);
   /** Steam and Epic start their games themselves, so these options would do nothing. */
   const ownStart = !game || game.source === "manual";
 
   const nameMissing = $derived(name.trim() === "");
+  // An untouched field keeps the exact minutes.
+  const minutes = $derived(hours === previousText ? previous : parseHours(hours));
+  const invalid = $derived(nameMissing || minutes === undefined);
 
   function close() {
     library.editor = undefined;
@@ -42,32 +48,6 @@
   /** Saving cannot be taken back, so the dialog waits for it. */
   function cancel() {
     if (!saving) close();
-  }
-
-  function hasImage(kind: "cover" | "hero"): boolean {
-    const change = images[kind];
-    if (change.action !== "keep") return change.action === "replace";
-    return Boolean(kind === "cover" ? game?.coverImage : game?.heroImage);
-  }
-
-  function imageState(kind: "cover" | "hero"): string {
-    const change = images[kind];
-    if (change.action !== "replace") return "";
-    return change.path.split(/[\\/]/).at(-1) ?? t("add.willReplace");
-  }
-
-  async function chooseImage(kind: "cover" | "hero") {
-    try {
-      const path = await pickFile(t("add.chooseImage"), t("add.imageType"), [
-        "png",
-        "jpg",
-        "jpeg",
-        "webp",
-      ]);
-      if (path) images[kind] = { action: "replace", path };
-    } catch (error) {
-      errors.show(error);
-    }
   }
 
   async function chooseFolder() {
@@ -80,9 +60,16 @@
 
   async function save(event?: SubmitEvent) {
     event?.preventDefault();
-    if (nameMissing || saving) return;
+    if (nameMissing || minutes === undefined || saving) return;
     saving = true;
-    const form = { name, launchArgs, workingDir, runAsAdmin, ...$state.snapshot(images) };
+    const form: GameForm = {
+      name,
+      launchArgs,
+      workingDir,
+      runAsAdmin,
+      previousPlaytimeMinutes: minutes,
+      pictures: $state.snapshot(pictures),
+    };
     try {
       if (game) {
         library.put(await api.updateGame(game.id, form));
@@ -93,6 +80,8 @@
         router.go({ name: "game", id: added.id });
       }
       close();
+      // A new name can find pictures that were missing before.
+      void online.loadMissing();
     } catch (error) {
       errors.showWithRetry(error, () => save(), name);
     } finally {
@@ -101,32 +90,7 @@
   }
 </script>
 
-{#snippet imageRow(kind: "cover" | "hero")}
-  <div class="row">
-    <div>
-      <p class="label">{t(`add.${kind}`)}</p>
-      {#if imageState(kind)}<p class="dim small">{imageState(kind)}</p>{/if}
-    </div>
-    <div class="buttons">
-      {#if hasImage(kind)}
-        <button
-          type="button"
-          class="icon-button"
-          title={t("add.removeImage")}
-          aria-label="{t(`add.${kind}`)}: {t('add.removeImage')}"
-          onclick={() => (images[kind] = { action: "remove" })}
-        >
-          <Icon name="trash" />
-        </button>
-      {/if}
-      <button type="button" class="button" onclick={() => chooseImage(kind)}>
-        <Icon name="image" size={18} />{t("add.chooseImage")}
-      </button>
-    </div>
-  </div>
-{/snippet}
-
-<Dialog title={t(game ? "add.editTitle" : "add.addTitle")} width={560} onclose={cancel}>
+<Dialog title={t(game ? "add.editTitle" : "add.addTitle")} width={680} onclose={cancel}>
   <form onsubmit={save}>
     <div>
       <label class="label" for="game-name">{t("add.name")}</label>
@@ -145,8 +109,25 @@
       </p>
     </div>
 
-    {@render imageRow("cover")}
-    {@render imageRow("hero")}
+    <PictureFields {game} {name} bind:changes={pictures} />
+
+    {#if ownStart}
+      <div>
+        <label class="label" for="game-hours">{t("add.previousPlaytime")}</label>
+        <input
+          id="game-hours"
+          class="field hours"
+          inputmode="decimal"
+          bind:value={hours}
+          autocomplete="off"
+          aria-invalid={minutes === undefined}
+          aria-describedby="game-hours-note"
+        />
+        <p id="game-hours-note" class={["small", minutes === undefined ? "invalid" : "dim"]}>
+          {t(minutes === undefined ? "add.previousPlaytimeInvalid" : "add.previousPlaytimeText")}
+        </p>
+      </div>
+    {/if}
 
     {#if ownStart}<details open={Boolean(launchArgs || workingDir || runAsAdmin)}>
         <summary>{t("add.more")}</summary>
@@ -195,7 +176,7 @@
       <button type="button" class="button" onclick={cancel} disabled={saving}>
         {t("actions.cancel")}
       </button>
-      <button class="button primary" disabled={nameMissing || saving}>
+      <button class="button primary" disabled={invalid || saving}>
         {t(game ? "actions.save" : "actions.add")}
       </button>
     </footer>
@@ -234,7 +215,12 @@
     overflow-wrap: anywhere;
   }
 
-  #game-name-note {
+  .hours {
+    width: 140px;
+  }
+
+  #game-name-note,
+  #game-hours-note {
     margin-top: 6px;
   }
 

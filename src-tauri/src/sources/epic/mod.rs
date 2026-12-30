@@ -12,7 +12,7 @@ use std::{
 use super::{FoundGame, GameSource, LaunchPlan, Request, Scan, SourceId, not_installed};
 use crate::{
     errors::{AppError, AppResult, Cause, ErrorCode},
-    library::Game,
+    library::{Game, Pictures},
     platform::{self, EpicFolders},
 };
 
@@ -156,8 +156,7 @@ fn scan(folders: &EpicFolders) -> AppResult<Scan> {
             exec_path: None,
             install_dir: Some(one.folder),
             stats: None,
-            cover: None,
-            hero: None,
+            pictures: Pictures::default(),
         });
     }
     Ok(Scan {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fade } from "svelte/transition";
   import { artworkUrl } from "../lib/api";
-  import { coverOf, heroOf } from "../lib/artwork";
+  import { pictureOf } from "../lib/artwork";
   import { placeholderLook } from "../lib/placeholder";
   import type { Game } from "../lib/types";
 
@@ -13,8 +13,8 @@
   let { game, side = false }: { game: Game; side?: boolean } = $props();
 
   const look = $derived(placeholderLook(game.name));
-  const hero = $derived(heroOf(game));
-  const image = $derived(hero ?? coverOf(game));
+  const hero = $derived(pictureOf(game, "hero"));
+  const image = $derived(hero ?? pictureOf(game, "cover"));
 </script>
 
 <!-- Old and new picture overlap while they fade, so the change is soft. -->

@@ -27,7 +27,8 @@ mod unix;
 
 pub use current::{
     CAN_RUN_AS_ADMIN, CAN_SET_WORKING_DIR, EPIC_MISSING, GAME_FILE_EXTENSIONS, NAME,
-    check_game_file, configure_window, open, open_link, path_key, start, steam_library,
+    STEAM_APP_IN_COMMAND, check_game_file, configure_window, open, open_link, path_key,
+    running_steam_app, start, steam_library,
 };
 
 /// Folders of all Steam installations.

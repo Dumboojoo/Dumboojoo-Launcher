@@ -7,7 +7,7 @@ use std::path::Path;
 use super::{FoundGame, GameSource, LaunchPlan, Request, Scan, SourceId};
 use crate::{
     errors::{AppError, AppResult, Cause, ErrorCode},
-    library::Game,
+    library::{Game, Pictures},
     platform::{self, Program},
 };
 
@@ -29,8 +29,7 @@ impl GameSource for ManualSource {
             exec_path: Some(file.to_path_buf()),
             install_dir: suggestion.folder,
             stats: None,
-            cover: None,
-            hero: None,
+            pictures: Pictures::default(),
         };
         Ok(Scan {
             games: vec![game],

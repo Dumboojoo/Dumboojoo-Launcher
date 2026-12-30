@@ -2,7 +2,9 @@
 //! there, and no connection to Steam or a key is needed.
 
 mod accounts;
+mod achievements;
 mod artwork;
+mod binary;
 mod vdf;
 
 use std::{
@@ -12,10 +14,13 @@ use std::{
 };
 
 use self::vdf::Value;
-use super::{Account, FoundGame, GameSource, LaunchPlan, Request, Scan, SourceId, not_installed};
+use super::{
+    Account, Achievements, FoundGame, GameSource, LaunchPlan, Request, Scan, SourceId, Stats,
+    not_installed,
+};
 use crate::{
     errors::{AppError, AppResult, Cause, ErrorCode},
-    library::Game,
+    library::{Game, Pictures},
     platform,
 };
 
@@ -60,6 +65,25 @@ impl GameSource for SteamSource {
         let unchanged = folder.is_dir() && manifest.is_none_or(|file| file.is_file());
         unchanged || moved_to(&platform::steam_folders(), &game.source_id)
     }
+
+    fn stats(&self, account: Option<&str>) -> AppResult<Option<HashMap<String, Stats>>> {
+        match current_account(&platform::steam_folders(), account) {
+            Some((root, id)) => accounts::stats(&root, &id),
+            None => Ok(None),
+        }
+    }
+
+    fn achievements(
+        &self,
+        game: &Game,
+        account: Option<&str>,
+        language: &str,
+    ) -> AppResult<Option<Achievements>> {
+        match current_account(&platform::steam_folders(), account) {
+            Some((root, id)) => achievements::read(&root, &id, &game.source_id, language),
+            None => Ok(None),
+        }
+    }
 }
 
 /// Steam can move a game to another library, and nobody tells this launcher.
@@ -100,26 +124,9 @@ fn scan(roots: &[PathBuf], account: Option<&str>) -> AppResult<Scan> {
     }
     let mut result = Scan::default();
 
-    let mut owners: HashMap<String, &Path> = HashMap::new();
-    for root in roots {
-        for found in accounts::list(root) {
-            // An old installation can be left behind. The one in use is right.
-            match owners.get(&found.id) {
-                None => {
-                    owners.insert(found.id.clone(), root);
-                    result.accounts.push(found);
-                }
-                Some(other)
-                    if accounts::last_change(root, &found.id)
-                        > accounts::last_change(other, &found.id) =>
-                {
-                    owners.insert(found.id, root);
-                }
-                Some(_) => {}
-            }
-        }
-    }
-    result.account = choose_account(&result.accounts, account);
+    let (accounts, owners) = accounts_in(roots);
+    result.account = choose_account(&accounts, account);
+    result.accounts = accounts;
     let stats = result.account.as_ref().and_then(|id| {
         accounts::stats(owners.get(id)?, id)
             .map_err(|error| result.problems.push(error))
@@ -137,8 +144,7 @@ fn scan(roots: &[PathBuf], account: Option<&str>) -> AppResult<Scan> {
                 }
                 let id = &game.source_id;
                 result.games.push(FoundGame {
-                    cover: roots.iter().find_map(|root| artwork::cover(root, id)),
-                    hero: roots.iter().find_map(|root| artwork::hero(root, id)),
+                    pictures: artwork::find_all(roots, id),
                     // A game without an entry was never played with this account.
                     stats: stats
                         .as_ref()
@@ -149,6 +155,38 @@ fn scan(roots: &[PathBuf], account: Option<&str>) -> AppResult<Scan> {
         }
     }
     Ok(result)
+}
+
+/// All accounts, and the installation each one is used in.
+fn accounts_in(roots: &[PathBuf]) -> (Vec<Account>, HashMap<String, &Path>) {
+    let mut accounts = Vec::new();
+    let mut owners: HashMap<String, &Path> = HashMap::new();
+    for root in roots {
+        for found in accounts::list(root) {
+            // An old installation can be left behind. The one in use is right.
+            match owners.get(&found.id) {
+                None => {
+                    owners.insert(found.id.clone(), root);
+                    accounts.push(found);
+                }
+                Some(other)
+                    if accounts::last_change(root, &found.id)
+                        > accounts::last_change(other, &found.id) =>
+                {
+                    owners.insert(found.id, root);
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    (accounts, owners)
+}
+
+fn current_account(roots: &[PathBuf], wanted: Option<&str>) -> Option<(PathBuf, String)> {
+    let (accounts, owners) = accounts_in(roots);
+    let id = choose_account(&accounts, wanted)?;
+    let root = owners.get(&id)?.to_path_buf();
+    Some((root, id))
 }
 
 /// With several accounts the user has to decide.
@@ -296,8 +334,7 @@ fn read_manifest(file: &Path, steamapps: &Path) -> AppResult<Option<FoundGame>> 
         exec_path: None,
         install_dir: Some(folder),
         stats: None,
-        cover: None,
-        hero: None,
+        pictures: Pictures::default(),
     }))
 }
 
@@ -533,10 +570,10 @@ mod tests {
         let flat = fake.write(&format!("{cache}/10/library_600x900.jpg"), "");
         let deep = fake.write(&format!("{cache}/11/abc/library_capsule.jpg"), "");
         let old = fake.write(&format!("{cache}/12_library_hero.jpg"), "");
-        assert_eq!(artwork::cover(&fake.root(), "10"), Some(flat));
-        assert_eq!(artwork::cover(&fake.root(), "11"), Some(deep));
-        assert_eq!(artwork::hero(&fake.root(), "12"), Some(old));
-        assert_eq!(artwork::hero(&fake.root(), "10"), None);
+        assert_eq!(artwork::find_all(&[fake.root()], "10").cover, Some(flat));
+        assert_eq!(artwork::find_all(&[fake.root()], "11").cover, Some(deep));
+        assert_eq!(artwork::find_all(&[fake.root()], "12").hero, Some(old));
+        assert_eq!(artwork::find_all(&[fake.root()], "10").hero, None);
     }
 
     #[test]

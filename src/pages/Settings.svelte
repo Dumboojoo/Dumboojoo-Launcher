@@ -1,12 +1,15 @@
 <script lang="ts">
   import Icon from "../components/Icon.svelte";
   import Logo from "../components/Logo.svelte";
+  import OnlineArtwork from "../components/OnlineArtwork.svelte";
+  import Toggle from "../components/Toggle.svelte";
   import { api } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { APP_NAME } from "../lib/brand";
   import { errors } from "../lib/errors.svelte";
   import { i18n, t } from "../lib/i18n.svelte";
   import { importer } from "../lib/importer.svelte";
+  import { theme } from "../lib/theme.svelte";
 
   async function setLanguage(code: string) {
     const previous = i18n.locale;
@@ -16,6 +19,17 @@
     } catch (error) {
       i18n.use(previous);
       errors.show(error, () => [{ label: "actions.retry", run: () => setLanguage(code) }]);
+    }
+  }
+
+  async function setCoverColors(enabled: boolean) {
+    const previous = theme.enabled;
+    theme.enabled = enabled;
+    try {
+      await api.setCoverColors(enabled);
+    } catch (error) {
+      theme.enabled = previous;
+      errors.showWithRetry(error, () => setCoverColors(enabled));
     }
   }
 
@@ -41,6 +55,21 @@
         <option value={language.code}>{language.name}</option>
       {/each}
     </select>
+  </section>
+
+  <section>
+    <h2>{t("settings.appearance")}</h2>
+    <Toggle
+      label={t("settings.coverColors")}
+      text={t("settings.coverColorsText")}
+      checked={theme.enabled}
+      onchange={setCoverColors}
+    />
+  </section>
+
+  <section>
+    <h2>{t("settings.artwork")}</h2>
+    <OnlineArtwork />
   </section>
 
   <section>

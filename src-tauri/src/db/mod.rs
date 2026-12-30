@@ -14,6 +14,9 @@ const STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/001_initial.sql")),
     M::up(include_str!("../../migrations/002_sources.sql")),
     M::up(include_str!("../../migrations/003_source_dates.sql")),
+    M::up(include_str!(
+        "../../migrations/004_playtime_and_artwork.sql"
+    )),
 ];
 
 static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| Migrations::from_slice(STEPS));

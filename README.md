@@ -21,7 +21,12 @@ The games in the pictures are made up.
 - Import installed games from Epic Games, from both the old and the new Epic launcher
 - Add single games: `.exe` on Windows, `.app` on macOS, executables and AppImages on Linux
 - Name suggestion from the game's folder, which you can change
-- Your own cover and background, launch options, working folder (Windows and Linux), start as administrator (Windows)
+- Playtime: measured for single games and Epic games, taken from Steam for Steam games. You can enter earlier hours for single games
+- Steam achievements, read from local files, with date and rarity
+- Your own cover, background, logo and icon, by choosing a file or by drag and drop
+- Optional: missing pictures and suggestions from [SteamGridDB](https://www.steamgriddb.com), with your own free API key
+- The interface takes on the colors of the selected game's cover, which you can switch off
+- Launch options, working folder (Windows and Linux), start as administrator (Windows)
 - Library with search, favorites, collections, sorting and a filter by source
 - Home page with your recently played games
 - Clear error messages that say what happened and what you can do
@@ -29,7 +34,7 @@ The games in the pictures are made up.
 
 ## Planned
 
-Playtime tracking, achievements, statistics, controller mode, quick start, mods, backup and automatic updates.
+Statistics, your own achievements, controller mode, quick start, mods, backup and automatic updates.
 
 ## Installation
 
@@ -58,7 +63,9 @@ Only do this for files from this repository.
 
 ## Your data
 
-Everything stays on your device. The launcher never changes or deletes game files.
+Your library stays on your device. The launcher never changes or deletes game files.
+
+It only goes online if you switch on SteamGridDB in the settings. Then the names or Steam numbers of your games are sent there to find pictures. Your API key is kept in the key store of your system.
 
 ## Contributing
 

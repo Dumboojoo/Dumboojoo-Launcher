@@ -1,6 +1,7 @@
 //! Serves the stored pictures to the interface as `artwork://localhost/<name>`.
 //!
-//! The interface only knows file names, never paths.
+//! The interface only knows file names, never paths. Pictures that are not in the
+//! library yet are at `artwork://localhost/pick/<id>`.
 
 use std::fs;
 
@@ -21,10 +22,15 @@ pub fn handle<R: Runtime>(
     let app = context.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let name = request.uri().path().trim_start_matches('/');
-        let picture = app
-            .try_state::<AppState>()
-            .and_then(|state| state.images().resolve(name))
-            .and_then(|(path, mime)| Some((fs::read(path).ok()?, mime)));
+        let picture = app.try_state::<AppState>().and_then(|state| {
+            if let Some(id) = name.strip_prefix("pick/") {
+                let bytes = state.picks.preview(id)?;
+                let mime = image::guess_format(&bytes).ok()?.to_mime_type();
+                return Some((bytes, mime));
+            }
+            let (path, mime) = state.images().resolve(name)?;
+            Some((fs::read(path).ok()?, mime))
+        });
         responder.respond(response(picture));
     });
 }

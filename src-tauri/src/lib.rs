@@ -1,3 +1,4 @@
+mod artwork;
 mod artwork_protocol;
 mod brand;
 mod commands;
@@ -6,13 +7,14 @@ mod errors;
 mod library;
 mod logging;
 mod platform;
+mod playtime;
 mod settings;
 mod sources;
 mod state;
 
 use std::{error::Error, path::PathBuf};
 
-use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, window::Color};
+use tauri::{App, AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, window::Color};
 
 use state::AppState;
 
@@ -43,32 +45,54 @@ pub fn run() {
             commands::startup_check,
             commands::get_settings,
             commands::set_language,
-            commands::list_games,
-            commands::check_game_files,
-            commands::inspect_game_file,
-            commands::add_game,
-            commands::update_game,
-            commands::relocate_game,
-            commands::scan_source,
-            commands::import_games,
-            commands::remove_game,
-            commands::set_favorite,
-            commands::launch_game,
-            commands::open_game_folder,
-            commands::list_collections,
-            commands::create_collection,
-            commands::rename_collection,
-            commands::delete_collection,
-            commands::set_game_collections,
+            commands::games::list_games,
+            commands::games::check_game_files,
+            commands::games::inspect_game_file,
+            commands::games::add_game,
+            commands::games::update_game,
+            commands::games::relocate_game,
+            commands::import::scan_source,
+            commands::import::import_games,
+            commands::games::remove_game,
+            commands::games::set_favorite,
+            commands::games::launch_game,
+            commands::games::open_game_folder,
+            commands::games::list_collections,
+            commands::games::create_collection,
+            commands::games::rename_collection,
+            commands::games::delete_collection,
+            commands::games::set_game_collections,
+            commands::set_cover_colors,
+            commands::games::game_achievements,
+            commands::playtime::running_games,
+            commands::playtime::stop_measuring,
+            commands::playtime::refresh_playtimes,
+            commands::artwork::pick_picture,
+            commands::artwork::suggest_pictures,
+            commands::artwork::load_missing_pictures,
+            commands::artwork::set_steam_grid_db,
+            commands::artwork::artwork_key_status,
+            commands::artwork::test_artwork_key,
+            commands::artwork::save_artwork_key,
+            commands::artwork::delete_artwork_key,
+            commands::artwork::open_artwork_key_page,
+            commands::artwork::game_colors,
             commands::open_log_file,
             commands::open_data_folder,
             commands::open_repository,
             commands::report_frontend_error,
         ])
-        .run(tauri::generate_context!());
+        .build(tauri::generate_context!());
 
-    if let Err(error) = result {
-        fail_to_start(&error);
+    match result {
+        Ok(app) => app.run(|app, event| {
+            if let RunEvent::Exit = event
+                && let Some(state) = app.try_state::<AppState>()
+            {
+                state.tracker.note_all(&state);
+            }
+        }),
+        Err(error) => fail_to_start(&error),
     }
 }
 

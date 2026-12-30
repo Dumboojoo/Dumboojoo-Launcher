@@ -22,6 +22,12 @@ pub const GAME_FILE_EXTENSIONS: &[&str] = &[];
 pub const CAN_RUN_AS_ADMIN: bool = false;
 pub const CAN_SET_WORKING_DIR: bool = true;
 pub const EPIC_MISSING: Cause = Cause::EpicLinuxMissing;
+/// Steam starts games through a program whose command names the game.
+pub const STEAM_APP_IN_COMMAND: bool = true;
+
+pub fn running_steam_app() -> Option<u32> {
+    None
+}
 
 /// "Exec format error": the kernel does not know how to run this file.
 const ENOEXEC: i32 = 8;
@@ -157,7 +163,8 @@ pub fn configure_window<'a, R: Runtime, M: tauri::Manager<R>>(
     builder.decorations(false)
 }
 
-pub fn start(program: &Program) -> Result<(), StartError> {
+/// Returns the id of the new program if it is known.
+pub fn start(program: &Program) -> Result<Option<u32>, StartError> {
     let mut command = Command::new(&program.file);
     command
         .args(split_arguments(&program.arguments)?)
@@ -177,9 +184,10 @@ pub fn start(program: &Program) -> Result<(), StartError> {
         };
         StartError::new(cause, error)
     })?;
+    let id = child.id();
     // Collects the exit status so that no zombie process is left behind.
     thread::spawn(move || child.wait());
-    Ok(())
+    Ok(Some(id))
 }
 
 /// When the launcher runs as an AppImage, its own library paths are in the

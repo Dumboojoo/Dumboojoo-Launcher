@@ -1,14 +1,19 @@
 <script lang="ts">
+  import Achievements from "../components/Achievements.svelte";
   import Backdrop from "../components/Backdrop.svelte";
   import CollectionsDialog from "../components/CollectionsDialog.svelte";
   import ConfirmDialog from "../components/ConfirmDialog.svelte";
   import Cover from "../components/Cover.svelte";
+  import GameTitle from "../components/GameTitle.svelte";
   import Icon from "../components/Icon.svelte";
   import PlayButton from "../components/PlayButton.svelte";
+  import { api } from "../lib/api";
+  import { errors } from "../lib/errors.svelte";
   import { formatDate, formatDay, formatPlaytime } from "../lib/format";
   import { i18n, t } from "../lib/i18n.svelte";
   import { importer } from "../lib/importer.svelte";
   import { library } from "../lib/library.svelte";
+  import { playing } from "../lib/playing.svelte";
   import { router } from "../lib/router.svelte";
   import type { Game } from "../lib/types";
 
@@ -21,6 +26,24 @@
   const collections = $derived(
     library.collections.filter(({ id }) => game.collections.includes(id)),
   );
+  const runningMinutes = $derived(playing.minutes(game.id));
+  /** Where the number comes from, because Steam and this app count differently. */
+  const playtimeNote = $derived.by(() => {
+    if (game.sourcePlaytimeMinutes !== null) return t("game.playtimeSteam");
+    if (game.source === "epic") return t("game.playtimeEpic");
+    const previous = game.previousPlaytimeMinutes;
+    return previous > 0
+      ? t("game.playtimeWithPrevious", { time: formatPlaytime(previous, i18n.locale) })
+      : t("game.playtimeMeasured");
+  });
+
+  async function stopMeasuring() {
+    try {
+      await api.stopMeasuring(game.id);
+    } catch (error) {
+      errors.showWithRetry(error, stopMeasuring, game.name);
+    }
+  }
 </script>
 
 <div class="page">
@@ -34,7 +57,7 @@
       <div class="identity">
         <div class="cover-frame"><Cover {game} /></div>
         <div>
-          <h1>{game.name}</h1>
+          <GameTitle {game} tag="h1" />
           <ul>
             {#each collections as collection (collection.id)}<li>{collection.name}</li>{/each}
           </ul>
@@ -62,6 +85,16 @@
       {:else}
         <PlayButton {game} />
       {/if}
+      {#if runningMinutes !== undefined}
+        <div class="running">
+          <p role="status">
+            {runningMinutes === 0
+              ? t("game.runningNow")
+              : t("game.runningSince", { time: formatPlaytime(runningMinutes, i18n.locale) })}
+          </p>
+          <button class="link" onclick={stopMeasuring}>{t("game.stopMeasuring")}</button>
+        </div>
+      {/if}
       <dl>
         <div>
           <dt>{t("game.lastPlayed")}</dt>
@@ -69,17 +102,20 @@
             {game.lastPlayedAt ? formatDay(game.lastPlayedAt, i18n.locale) : t("game.never")}
           </dd>
         </div>
-        {#if game.sourcePlaytimeMinutes}
-          <div>
-            <dt>{t("game.playtime")}</dt>
-            <dd>{formatPlaytime(game.sourcePlaytimeMinutes, i18n.locale)}</dd>
-          </div>
-        {/if}
+        <div>
+          <dt>{t("game.playtime")}</dt>
+          <dd>
+            {game.playtimeMinutes > 0
+              ? formatPlaytime(game.playtimeMinutes, i18n.locale)
+              : t("game.playtimeNone")}
+          </dd>
+        </div>
         <div>
           <dt>{t("game.source")}</dt>
           <dd>{t(`game.sources.${game.source}`)}</dd>
         </div>
       </dl>
+      <p class="note dim">{playtimeNote}</p>
       <div class="tools">
         <button
           class={["icon-button", game.favorite && "active"]}
@@ -125,7 +161,11 @@
       </div>
     </section>
 
-    <section class="panel info">
+    {#if launcher}
+      <div class="panel wide"><Achievements {game} {launcher} /></div>
+    {/if}
+
+    <section class="panel wide info">
       <h2>{t("game.info")}</h2>
       <dl class="selectable">
         <div>
@@ -229,7 +269,11 @@
     box-shadow: 0 14px 44px rgb(0 0 0 / 0.5);
   }
 
-  h1 {
+  .identity > div:last-child {
+    min-width: 0;
+  }
+
+  .identity :global(.title:not(.logo)) {
     font-size: clamp(34px, 5vw, 68px);
     font-stretch: 78%;
     font-weight: 700;
@@ -304,7 +348,30 @@
     color: var(--dl-accent);
   }
 
-  .info {
+  .running {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    font-size: 14px;
+  }
+
+  .link {
+    color: var(--dl-text-dim);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .link:hover {
+    color: var(--dl-text);
+  }
+
+  .note {
+    margin-top: -6px;
+    font-size: 13px;
+  }
+
+  .wide {
     grid-column: 1 / -1;
   }
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Backdrop from "../components/Backdrop.svelte";
   import Cover from "../components/Cover.svelte";
+  import GameTitle from "../components/GameTitle.svelte";
   import Icon from "../components/Icon.svelte";
   import PlayButton from "../components/PlayButton.svelte";
   import ScrollGrid from "../components/ScrollGrid.svelte";
@@ -13,7 +14,7 @@
   import { view } from "../lib/view.svelte";
 
   const SOURCES: SourceId[] = ["steam", "epic", "manual"];
-  const SORTS: SortKey[] = ["name", "lastPlayed", "added"];
+  const SORTS: SortKey[] = ["name", "lastPlayed", "playtime", "added"];
 
   /** Only sources that have games, and only if there is something to choose from. */
   const sources = $derived.by(() => {
@@ -60,7 +61,7 @@
         <Backdrop game={last} side />
         <div>
           <p>{t("library.continue")}: {formatDay(last.lastPlayedAt ?? 0, i18n.locale)}</p>
-          <h2>{last.name}</h2>
+          <GameTitle game={last} tag="h2" />
           <PlayButton game={last} />
         </div>
       </section>
@@ -157,13 +158,16 @@
     font-weight: 550;
   }
 
-  .continue h2 {
+  .continue :global(.title) {
+    margin-bottom: 8px;
+  }
+
+  .continue :global(.title:not(.logo)) {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    margin-bottom: 8px;
     padding-bottom: 0.08em;
     font-size: clamp(32px, 4.2vw, 56px);
     font-stretch: 78%;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { artworkUrl } from "../lib/api";
-  import { coverOf } from "../lib/artwork";
+  import { pictureOf } from "../lib/artwork";
   import { placeholderLook } from "../lib/placeholder";
   import type { Game } from "../lib/types";
 
@@ -8,8 +8,8 @@
 
   let broken = $state<string>();
   const look = $derived(placeholderLook(game.name));
-  const cover = $derived(coverOf(game));
-  const image = $derived(cover !== broken ? cover : null);
+  const icon = $derived(pictureOf(game, "icon") ?? pictureOf(game, "cover"));
+  const image = $derived(icon !== broken ? icon : null);
 </script>
 
 <span class="icon" style:--from={look.from} style:--to={look.to} aria-hidden="true">

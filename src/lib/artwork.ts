@@ -1,12 +1,9 @@
-import type { Game } from "./types";
+import type { Game, PictureKind } from "./types";
 
-type Pictures = Pick<Game, "coverImage" | "heroImage" | "sourceCover" | "sourceHero">;
-
-/** The user's own picture wins over the one from Steam. */
-export function coverOf(game: Pick<Pictures, "coverImage" | "sourceCover">): string | null {
-  return game.coverImage ?? game.sourceCover;
-}
-
-export function heroOf(game: Pick<Pictures, "heroImage" | "sourceHero">): string | null {
-  return game.heroImage ?? game.sourceHero;
+/** The user's own picture wins over the one from Steam or from the web. */
+export function pictureOf(
+  game: Pick<Game, "pictures" | "sourcePictures">,
+  kind: PictureKind,
+): string | null {
+  return game.pictures[kind] ?? game.sourcePictures[kind];
 }
