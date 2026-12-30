@@ -5,6 +5,7 @@
   import Icon from "../components/Icon.svelte";
   import PlayButton from "../components/PlayButton.svelte";
   import ScrollGrid from "../components/ScrollGrid.svelte";
+  import { dice } from "../lib/dice.svelte";
   import { recentGames, selectGames, type Scope, type SortKey } from "../lib/filter";
   import { formatDay } from "../lib/format";
   import { i18n, t, tCount } from "../lib/i18n.svelte";
@@ -79,6 +80,9 @@
         {/each}
       </div>
       <p class="dim count" role="status">{tCount("library.count", games.length)}</p>
+      <button class="button" onclick={() => dice.start()}>
+        <Icon name="dice" />{t("dice.button")}
+      </button>
       <label class="sort">
         <span class="visually-hidden">{t("library.sort.label")}</span>
         <select class="field" bind:value={view.sort}>

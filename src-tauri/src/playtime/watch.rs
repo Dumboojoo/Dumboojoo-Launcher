@@ -40,6 +40,13 @@ pub enum Step {
     GiveUp,
 }
 
+/// When the computer fell asleep, if it did since the launcher was closed. The awake
+/// clock stands still meanwhile, so it falls behind the normal one.
+pub fn slept_at(last_seen: i64, last_awake: i64, now: i64, awake: i64) -> Option<i64> {
+    let awake = awake - last_awake;
+    (awake >= 0 && now - last_seen - awake > SLEEP).then_some(last_seen + awake)
+}
+
 impl Phase {
     pub fn playing(started_at: i64, now: i64) -> Self {
         Self::Playing {
@@ -93,6 +100,15 @@ impl Phase {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knows_that_the_computer_slept_while_the_launcher_was_closed() {
+        // One hour awake, then twelve hours asleep.
+        assert_eq!(slept_at(1000, 50, 1000 + 13 * 3600, 50 + 3600), Some(4600));
+        assert_eq!(slept_at(1000, 50, 1000 + 7200, 50 + 7200), None);
+        // The computer was started again in between.
+        assert_eq!(slept_at(1000, 5000, 9000, 20), None);
+    }
 
     #[test]
     fn a_normal_session() {

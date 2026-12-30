@@ -12,6 +12,7 @@ All your games in one library, on macOS, Windows and Linux. No account, no telem
 
 ![Library](docs/screenshots/library.png)
 ![Home page](docs/screenshots/home.png)
+![Statistics](docs/screenshots/statistics.png)
 
 The games in the pictures are made up.
 
@@ -29,12 +30,17 @@ The games in the pictures are made up.
 - Launch options, working folder (Windows and Linux), start as administrator (Windows)
 - Library with search, favorites, collections, sorting and a filter by source
 - Home page with your recently played games
+- Statistics: playtime per day, week and month, most played games, sources and a review of your year
+- Goals: some for the whole launcher, and your own ones for each game, reached by playing or ticked off by hand
+- A local profile with picture, banner, favorite games and a showcase for your goals
+- "What should I play?": the dice pick an installed game for you, and never start it on their own
+- Storage overview: free space per drive, the size of every game, and large games you have not played for a long time
 - Clear error messages that say what happened and what you can do
 - English and German, switchable at any time
 
 ## Planned
 
-Statistics, your own achievements, controller mode, quick start, mods, backup and automatic updates.
+Controller mode, quick start, mods, backup and automatic updates.
 
 ## Installation
 

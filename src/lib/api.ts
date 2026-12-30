@@ -6,18 +6,27 @@ import type {
   AppInfo,
   Collection,
   Colors,
+  Drive,
+  FolderCheck,
   Game,
   GameFileSuggestion,
   GameForm,
+  GoalBook,
+  GoalForm,
   ImportPreview,
   ImportProgress,
   ImportReport,
   KeyStatus,
   LauncherId,
   PictureKind,
+  Profile,
+  ProfileForm,
   Running,
   Settings,
+  SizeProgress,
+  Statistics,
   Suggestions,
+  YearReview,
 } from "./types";
 
 export const api = {
@@ -73,6 +82,26 @@ export const api = {
   deleteCollection: (id: number) => invoke<void>("delete_collection", { id }),
   setGameCollections: (id: number, collections: number[]) =>
     invoke<void>("set_game_collections", { id, collections }),
+  statistics: () => invoke<Statistics>("statistics"),
+  yearReview: (year: number) => invoke<YearReview>("year_review", { year }),
+  goalBook: () => invoke<GoalBook>("goal_book"),
+  addGoal: (game: number, form: GoalForm) => invoke<void>("add_goal", { game, form }),
+  updateGoal: (id: number, form: GoalForm) => invoke<void>("update_goal", { id, form }),
+  deleteGoal: (id: number) => invoke<void>("delete_goal", { id }),
+  setGoalDone: (id: number, done: boolean) => invoke<void>("set_goal_done", { id, done }),
+  getProfile: () => invoke<Profile>("get_profile"),
+  saveProfile: (form: ProfileForm) => invoke<Profile>("save_profile", { form }),
+  listDrives: () => invoke<Drive[]>("list_drives"),
+  /** Measures what is unknown or old, or everything `again`. */
+  measureSizes: (again: boolean, progress: (progress: SizeProgress) => void) => {
+    const onProgress = new Channel<SizeProgress>(progress);
+    return invoke<{ gameId: number; error: AppError }[]>("measure_sizes", { again, onProgress });
+  },
+  measureSize: (id: number) => invoke<Game>("measure_size", { id }),
+  checkSizeFolder: (id: number, folder: string | null) =>
+    invoke<FolderCheck>("check_size_folder", { id, folder }),
+  setSizeFolder: (id: number, folder: string) => invoke<Game>("set_size_folder", { id, folder }),
+  openInLauncher: (id: number) => invoke<void>("open_in_launcher", { id }),
   openLogFile: () => invoke<void>("open_log_file"),
   openDataFolder: () => invoke<void>("open_data_folder"),
   openRepository: () => invoke<void>("open_repository"),

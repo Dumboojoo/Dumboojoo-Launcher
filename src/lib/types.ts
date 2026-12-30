@@ -31,6 +31,12 @@ export interface Game {
   addedAt: number;
   lastPlayedAt: number | null;
   collections: number[];
+  /** Only for single games: the folder the user confirmed. */
+  sizeFolder: string | null;
+  sizeBytes: number | null;
+  sizeMeasuredAt: number | null;
+  /** Some files could not be read, so the real size is larger. */
+  sizePartial: boolean;
 }
 
 export interface Collection {
@@ -151,4 +157,112 @@ export interface AppError {
   cause: string;
   params: Record<string, string>;
   details: string;
+}
+
+export interface GameTime {
+  gameId: number;
+  seconds: number;
+}
+
+export interface Bucket {
+  /** The first day, "2026-12-30". */
+  start: string;
+  games: GameTime[];
+}
+
+/** Only what was measured here. Other launchers only tell totals. */
+export interface Statistics {
+  measuredSince: string | null;
+  days: Bucket[];
+  weeks: Bucket[];
+  months: Bucket[];
+  years: number[];
+}
+
+export interface YearReview {
+  year: number;
+  seconds: number;
+  daysPlayed: number;
+  gamesPlayed: number;
+  longestStreak: number;
+  longestSession: GameTime | null;
+  topGames: GameTime[];
+  /** Seconds from January to December. */
+  months: number[];
+}
+
+export const CONDITIONS = ["manual", "playtime", "session", "days"] as const;
+export type Condition = (typeof CONDITIONS)[number];
+
+export interface GoalForm {
+  name: string;
+  description: string;
+  icon: string;
+  condition: Condition;
+  /** Minutes, or days for the condition "days". */
+  target: number;
+}
+
+/** Made by the user for one game. */
+export interface Goal extends GoalForm {
+  id: number;
+  gameId: number;
+  current: number;
+  unlockedAt: number | null;
+}
+
+/** A goal for the whole launcher. */
+export interface Milestone {
+  id: string;
+  target: number;
+  current: number;
+  unlockedAt: number | null;
+}
+
+export interface GoalBook {
+  milestones: Milestone[];
+  goals: Goal[];
+  news: { milestones: string[]; goals: number[] };
+}
+
+/** Something in the showcase of the profile. */
+export type Shown = { kind: "milestone"; id: string } | { kind: "goal"; id: number };
+
+export interface Profile {
+  name: string;
+  bio: string;
+  avatar: string | null;
+  banner: string | null;
+  games: number[];
+  showcase: Shown[];
+}
+
+export interface ProfileForm {
+  name: string;
+  bio: string;
+  /** `null` leaves the picture as it is. */
+  avatar: PictureChange | null;
+  banner: PictureChange | null;
+  games: number[];
+  showcase: Shown[];
+}
+
+export interface Drive {
+  path: string;
+  name: string;
+  total: number;
+  free: number;
+  games: number;
+}
+
+export interface SizeProgress {
+  done: number;
+  total: number;
+  game: Game | null;
+}
+
+export interface FolderCheck {
+  folder: string;
+  problem: AppError | null;
+  others: string[];
 }

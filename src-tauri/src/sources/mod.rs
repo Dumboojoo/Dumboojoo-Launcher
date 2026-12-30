@@ -141,6 +141,11 @@ pub trait GameSource: Sync {
     /// Checks that the game can be started and describes how.
     fn launch_plan(&self, game: &Game) -> AppResult<LaunchPlan>;
 
+    /// A link that opens the other launcher, where the game can be uninstalled.
+    fn manage_link(&self, _game: &Game) -> Option<String> {
+        None
+    }
+
     /// Whether the game's files are still where they were.
     fn is_present(&self, game: &Game) -> bool;
 

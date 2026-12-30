@@ -25,7 +25,10 @@
     "startAsAdmin": "Als Administrator starten",
     "addGames": "Spiele hinzufügen",
     "importAgain": "Erneut importieren",
-    "openSettings": "Einstellungen öffnen"
+    "openSettings": "Einstellungen öffnen",
+    "create": "Anlegen",
+    "openStorage": "Speicherplatz öffnen",
+    "showProfile": "Profil öffnen"
   },
   "window": {
     "close": "Fenster schließen",
@@ -36,7 +39,10 @@
   "nav": {
     "home": "Start",
     "library": "Bibliothek",
-    "settings": "Einstellungen"
+    "settings": "Einstellungen",
+    "statistics": "Statistik",
+    "storage": "Speicherplatz",
+    "profile": "Profil"
   },
   "welcome": {
     "continue": "Weiter",
@@ -44,7 +50,10 @@
     "firstGameText": "Du kannst später jederzeit weitere hinzufügen.",
     "later": "Später",
     "language": "Wähle deine Sprache",
-    "languageText": "Du kannst sie jederzeit in den Einstellungen ändern."
+    "languageText": "Du kannst sie jederzeit in den Einstellungen ändern.",
+    "profile": "Wie heißt du?",
+    "profileText": "Dein Profil gibt es nur auf diesem Gerät, ohne Account. Du kannst es auch später ausfüllen.",
+    "skip": "Überspringen"
   },
   "home": {
     "details": "Details",
@@ -105,7 +114,7 @@
     "play": "Spielen",
     "relocated": "{game} hat einen neuen Pfad.",
     "remove": "Aus Launcher entfernen",
-    "removeText": "Nur der Eintrag und die Bilder hier werden entfernt. Die Dateien des Spiels bleiben erhalten.",
+    "removeText": "Der Eintrag, die Bilder, deine eigenen Erfolge und die hier gemessene Spielzeit werden entfernt. Die Dateien des Spiels bleiben erhalten.",
     "removeTitle": "{game} entfernen?",
     "removed": "{game} wurde aus dem Launcher entfernt.",
     "removeFavorite": "Aus Favoriten entfernen",
@@ -131,7 +140,7 @@
     "playtimeWithPrevious": "Von {app} gemessen, mit {time} von früher",
     "playtimeNone": "Noch keine",
     "achievements": {
-      "title": "Achievements",
+      "title": "Achievements von {launcher}",
       "count": "{unlocked} von {total}",
       "unavailable": "Nicht verfügbar",
       "unavailableSteam": "Steam hat auf diesem Gerät keine Achievements für dieses Spiel gespeichert.",
@@ -143,7 +152,9 @@
       "rarity": "{percent} der Spieler haben es",
       "showAll": "Alle anzeigen",
       "showLess": "Weniger anzeigen"
-    }
+    },
+    "storage": "Speicherplatz",
+    "storageMeasuring": "Wird berechnet …"
   },
   "add": {
     "addTitle": "Spiel hinzufügen",
@@ -284,7 +295,11 @@
       "SOURCE_SCAN": "Die Spiele von {launcher} konnten nicht gesucht werden.",
       "GAME_IMPORT": "{game} konnte nicht importiert werden.",
       "ARTWORK_ONLINE": "SteamGridDB konnte nicht benutzt werden.",
-      "KEY_DELETE": "Der Key konnte nicht aus dem Schlüsselspeicher gelöscht werden."
+      "KEY_DELETE": "Der Key konnte nicht aus dem Schlüsselspeicher gelöscht werden.",
+      "GOAL_NAME_EMPTY": "Der Erfolg braucht einen Namen.",
+      "SIZE_MEASURE": "Die Größe von {game} konnte nicht berechnet werden: {path}",
+      "SIZE_FOLDER": "Dieser Ordner kann nicht gemessen werden: {path}",
+      "LAUNCHER_OPEN": "{launcher} konnte nicht geöffnet werden."
     },
     "causes": {
       "arguments_invalid": "In den Startparametern fehlt ein Anführungszeichen.",
@@ -313,7 +328,9 @@
       "service_problem": "Der Dienst hat unerwartet geantwortet.",
       "too_many_requests": "Der Dienst hat zu viele Anfragen in kurzer Zeit bekommen.",
       "key_missing": "Es ist kein API-Key gespeichert.",
-      "key_rejected": "Der API-Key ist ungültig."
+      "key_rejected": "Der API-Key ist ungültig.",
+      "folder_too_broad": "In diesem Ordner liegt mehr als nur ein Spiel.",
+      "folder_without_game": "Die Spieldatei liegt nicht in diesem Ordner."
     },
     "hints": {
       "COLLECTION_DUPLICATE": "Wähle einen anderen Namen.",
@@ -349,7 +366,221 @@
       "service_problem": "Versuche es später noch einmal.",
       "too_many_requests": "Warte ein paar Minuten und versuche es erneut.",
       "key_missing": "Trage deinen Key in den Einstellungen ein.",
-      "key_rejected": "Kopiere den Key noch einmal vollständig von der Seite von SteamGridDB."
+      "key_rejected": "Kopiere den Key noch einmal vollständig von der Seite von SteamGridDB.",
+      "GOAL_NAME_EMPTY": "Gib einen Namen ein.",
+      "folder_too_broad": "Wähle den Ordner, in dem nur dieses Spiel liegt.",
+      "folder_without_game": "Wähle den Ordner, in dem die Spieldatei liegt."
     }
+  },
+  "dice": {
+    "button": "Würfeln",
+    "title": "Was soll ich spielen?",
+    "from": "Auswahl",
+    "again": "Nochmal würfeln",
+    "rolling": "Es wird gewürfelt …",
+    "filters": {
+      "all": "Alle Spiele",
+      "never": "Noch nie gespielt",
+      "long": "Lange nicht gespielt",
+      "favorites": "Favoriten"
+    },
+    "none": {
+      "all": "Gerade ist kein Spiel spielbar. Verbinde das Laufwerk oder importiere deine Spiele erneut.",
+      "never": "Alle Spiele, die gerade spielbar sind, hast du schon gespielt.",
+      "long": "Kein spielbares Spiel wartet schon länger als {days} Tage auf dich.",
+      "favorites": "Du hast noch keine spielbaren Favoriten. Klicke bei einem Spiel auf den Stern.",
+      "collection": "In dieser Sammlung ist kein spielbares Spiel."
+    }
+  },
+  "goals": {
+    "title": "Eigene Erfolge",
+    "empty": "Setz dir selbst Ziele für dieses Spiel, zum Beispiel „Ohne Karte durchspielen“.",
+    "add": "Erfolg anlegen",
+    "editTitle": "Erfolg bearbeiten",
+    "addTitle": "Eigenen Erfolg anlegen",
+    "name": "Name",
+    "nameMissing": "Gib einen Namen ein.",
+    "description": "Beschreibung (freiwillig)",
+    "icon": "Symbol",
+    "condition": "Wann ist er geschafft?",
+    "conditions": {
+      "manual": "Ich hake ihn selbst ab",
+      "playtime": "Nach einer Gesamtspielzeit",
+      "session": "Nach einer Spielzeit am Stück",
+      "days": "Nach mehreren Spieltagen"
+    },
+    "hours": "Stunden",
+    "days": "Tage",
+    "hoursInvalid": "Gib eine Zahl ein, zum Beispiel 12,5.",
+    "daysInvalid": "Gib eine ganze Zahl ein, zum Beispiel 7.",
+    "measuredOnly": "Dafür zählt nur, was {app} selbst gemessen hat.",
+    "restarts": "Mit einer anderen Bedingung beginnt der Erfolg von vorn.",
+    "progress": {
+      "playtime": "{current} von {target} gespielt",
+      "session": "Längste Spielzeit am Stück: {current} von {target}",
+      "days": "An {current} von {target} Tagen gespielt",
+      "count": "{current} von {target}"
+    },
+    "tick": "Abhaken",
+    "untick": "Haken entfernen",
+    "reachedOn": "Geschafft am {date}",
+    "deleteTitle": "Erfolg „{name}“ löschen?",
+    "deleteText": "Er verschwindet auch aus deiner Vitrine. Das lässt sich nicht rückgängig machen.",
+    "launcher": "Launcher-Erfolge",
+    "launcherText": "Sie gelten für alle deine Spiele und haben nichts mit den Achievements von Steam zu tun.",
+    "reached": "Erfolg geschafft",
+    "reachedMany": {
+      "one": "{count} neuer Erfolg",
+      "other": "{count} neue Erfolge"
+    },
+    "reachedManyText": "Du findest sie in deinem Profil.",
+    "milestones": {
+      "first_session": {
+        "name": "Erste Runde",
+        "text": "Spiele ein Spiel, das du hier gestartet hast."
+      },
+      "library_10": {
+        "name": "Kleine Sammlung",
+        "text": "Habe 10 Spiele in der Bibliothek."
+      },
+      "library_50": {
+        "name": "Volles Regal",
+        "text": "Habe 50 Spiele in der Bibliothek."
+      },
+      "played_10": {
+        "name": "Neugierig",
+        "text": "Spiele 10 verschiedene Spiele."
+      },
+      "game_10h": {
+        "name": "Angekommen",
+        "text": "Spiele ein Spiel 10 Stunden."
+      },
+      "game_50h": {
+        "name": "Stammgast",
+        "text": "Spiele ein Spiel 50 Stunden."
+      },
+      "game_100h": {
+        "name": "Lieblingsspiel",
+        "text": "Spiele ein Spiel 100 Stunden."
+      },
+      "total_100h": {
+        "name": "Dreistellig",
+        "text": "Spiele insgesamt 100 Stunden."
+      },
+      "total_500h": {
+        "name": "Ausdauer",
+        "text": "Spiele insgesamt 500 Stunden."
+      },
+      "day_5_games": {
+        "name": "Bunter Tag",
+        "text": "Spiele 5 Spiele an einem Tag."
+      },
+      "streak_7": {
+        "name": "Ganze Woche",
+        "text": "Spiele an 7 Tagen hintereinander."
+      },
+      "night": {
+        "name": "Nachteule",
+        "text": "Spiele um 3 Uhr nachts."
+      },
+      "comeback": {
+        "name": "Alte Liebe",
+        "text": "Spiele ein Spiel nach 90 Tagen Pause wieder."
+      },
+      "own_goal": {
+        "name": "Eigener Maßstab",
+        "text": "Schaffe einen selbst angelegten Erfolg."
+      }
+    }
+  },
+  "statistics": {
+    "title": "Statistik",
+    "total": "Spielzeit insgesamt",
+    "totalText": "Mit der Zeit laut Steam und deiner eingetragenen Zeit",
+    "month": "Letzte 30 Tage",
+    "played": "Gespielte Spiele",
+    "playedOf": "von {total}",
+    "over": "Spielzeit im Verlauf",
+    "period": "Zeitraum",
+    "periods": {
+      "days": "Tage",
+      "weeks": "Wochen",
+      "months": "Monate"
+    },
+    "asTable": "Als Tabelle",
+    "asChart": "Als Diagramm",
+    "date": "Datum",
+    "week": "Woche ab {date}",
+    "games": "Spiele",
+    "measured": "Nur Spielzeit, die {app} seit {date} selbst gemessen hat. Steam verrät nur die Gesamtzeit.",
+    "nothing": "Starte ein Spiel über {app}. Danach siehst du hier, wann du wie lange gespielt hast.",
+    "quiet": "In diesem Zeitraum wurde nichts gemessen.",
+    "top": "Meistgespielte Spiele",
+    "sources": "Verteilung nach Quelle",
+    "nonePlayed": "Du hast noch kein Spiel gespielt.",
+    "others": "{names} und weitere",
+    "review": "Dein Jahr {year}",
+    "year": "Jahr",
+    "hours": "Gespielt",
+    "gamesPlayed": "Verschiedene Spiele",
+    "daysPlayed": "Spieltage",
+    "streak": "Längste Serie",
+    "streakDays": {
+      "one": "{count} Tag",
+      "other": "{count} Tage"
+    },
+    "longest": "Längste Spielzeit am Stück",
+    "bestMonth": "Stärkster Monat",
+    "favorites": "Deine Spiele des Jahres"
+  },
+  "storage": {
+    "title": "Speicherplatz",
+    "text": "{app} löscht selbst nichts. Zum Deinstallieren öffnest du von hier aus Steam, Epic Games oder den Ordner des Spiels.",
+    "games": "Spiele",
+    "other": "Anderes",
+    "free": "Frei",
+    "total": "{free} von {total} frei",
+    "measuring": "Größen werden berechnet: {done} von {total}",
+    "measuringStart": "Größen werden berechnet …",
+    "measureAgain": "Neu berechnen",
+    "measure": "Berechnen",
+    "game": "Spiel",
+    "size": "Größe",
+    "action": "Aktion",
+    "forgotten": "Groß und lange nicht gespielt",
+    "unknown": "Unbekannt",
+    "missing": "Nicht gefunden",
+    "atLeast": "mindestens {size}",
+    "partial": "Einige Dateien konnten nicht gelesen werden.",
+    "problem": "Nicht messbar, warum?",
+    "confirm": "Ordner bestätigen",
+    "openSteam": "In Steam öffnen",
+    "openEpic": "Epic Games öffnen",
+    "openEpicText": "Suche das Spiel dort in deiner Bibliothek, um es zu deinstallieren.",
+    "folderTitle": "Gehört dieser Ordner zu {game}?",
+    "folderText": "{app} zählt alles darin zusammen. Es sollten also keine anderen Sachen in dem Ordner liegen.",
+    "folderOther": "Anderen Ordner wählen",
+    "folderConfirm": "Ja, Größe berechnen",
+    "folderOthers": "In diesem Ordner liegen auch andere Spiele aus deiner Bibliothek: {names}",
+    "folderChange": "Ordner ändern"
+  },
+  "profile": {
+    "title": "Profil",
+    "noName": "Dein Profil",
+    "local": "Nur auf diesem Gerät",
+    "edit": "Profil bearbeiten",
+    "name": "Name",
+    "bio": "Über dich",
+    "avatar": "Profilbild",
+    "banner": "Banner",
+    "playtime": "Gesamtspielzeit",
+    "library": "Spiele in der Bibliothek",
+    "goals": "Geschaffte Erfolge",
+    "favorites": "Lieblingsspiele",
+    "favoritesEmpty": "Zeig hier deine Lieblingsspiele.",
+    "showcase": "Vitrine",
+    "showcaseEmpty": "Stell hier Erfolge aus, auf die du stolz bist.",
+    "showcaseNone": "Du hast noch keine Erfolge geschafft.",
+    "chosen": "{count} von {max} gewählt"
   }
 }

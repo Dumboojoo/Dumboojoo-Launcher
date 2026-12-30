@@ -53,7 +53,34 @@ const MAX_HOURS = 100_000;
 export function parseHours(text: string): number | undefined {
   const typed = text.trim().replace(",", ".");
   if (typed === "") return 0;
-  if (!/^(\d+\.?\d*|\.\d+)$/.test(typed)) return undefined;
+  // More digits would be a thousands separator: "1,000" is not one hour.
+  if (!/^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(typed)) return undefined;
   const hours = Number(typed);
   return hours <= MAX_HOURS ? Math.round(hours * 60) : undefined;
+}
+
+/** "2.5 hr" from seconds. */
+export function formatSeconds(seconds: number, locale: string): string {
+  return formatPlaytime(Math.round(seconds / 60), locale);
+}
+
+const SIZES = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"];
+
+/** Windows counts in steps of 1024, the others in steps of 1000. So the number is the
+ * same as in the file manager of the system. */
+export function formatBytes(bytes: number, locale: string, binary: boolean): string {
+  const base = binary ? 1024 : 1000;
+  let value = bytes;
+  let unit = 0;
+  // 999.9 would be shown as 1,000 of the smaller unit.
+  while (value >= 999.5 && unit < SIZES.length - 1) {
+    value /= base;
+    unit += 1;
+  }
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: SIZES[unit],
+    unitDisplay: "short",
+    maximumFractionDigits: unit > 2 && value < 100 ? 1 : 0,
+  }).format(value);
 }

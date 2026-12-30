@@ -4,6 +4,7 @@ mod brand;
 mod commands;
 mod db;
 mod errors;
+mod history;
 mod library;
 mod logging;
 mod platform;
@@ -11,6 +12,7 @@ mod playtime;
 mod settings;
 mod sources;
 mod state;
+mod storage;
 
 use std::{error::Error, path::PathBuf};
 
@@ -77,6 +79,21 @@ pub fn run() {
             commands::artwork::delete_artwork_key,
             commands::artwork::open_artwork_key_page,
             commands::artwork::game_colors,
+            commands::statistics::statistics,
+            commands::statistics::year_review,
+            commands::statistics::goal_book,
+            commands::statistics::add_goal,
+            commands::statistics::update_goal,
+            commands::statistics::delete_goal,
+            commands::statistics::set_goal_done,
+            commands::profile::get_profile,
+            commands::profile::save_profile,
+            commands::storage::list_drives,
+            commands::storage::measure_sizes,
+            commands::storage::measure_size,
+            commands::storage::check_size_folder,
+            commands::storage::set_size_folder,
+            commands::storage::open_in_launcher,
             commands::open_log_file,
             commands::open_data_folder,
             commands::open_repository,

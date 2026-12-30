@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{
     errors::{AppError, AppResult, Cause, ErrorCode},
-    library::{Collection, Game, GameForm, Library, now},
+    library::{Collection, Game, GameForm, Library, PictureKind, now},
     platform,
     sources::{self, Achievements, FoundGame, LaunchPlan, Request, SourceId},
 };
@@ -92,7 +92,19 @@ pub fn update_game(state: AppStateRef, id: i64, form: GameForm) -> AppResult<Gam
     guarded(|| {
         let game = state.with_db(|db| Library::new(db).game(id))?;
         save_with_pictures(&state, &form, Artwork::of(&game), |artwork| {
-            state.with_db(|db| Library::new(db).update(id, &form, &artwork.own, &artwork.source))
+            state.with_db(|db| {
+                let library = Library::new(db);
+                // The search for pictures can have found some in the meantime.
+                let mut source = library.game(id)?.source_pictures;
+                for kind in PictureKind::ALL {
+                    if artwork.source.get(kind).is_none()
+                        && game.source_pictures.get(kind).is_some()
+                    {
+                        source.set(kind, None);
+                    }
+                }
+                library.update(id, &form, &artwork.own, &source)
+            })
         })
     })
 }
@@ -180,7 +192,8 @@ pub fn launch_game(state: AppStateRef, id: i64) -> AppResult<Game> {
                 })?
             }
         };
-        state.tracker.expect(&game, started_at, process);
+        let games = state.with_db(|db| Library::new(db).games())?;
+        state.tracker.expect(&game, &games, started_at, process);
         state.with_db(|db| Library::new(db).mark_played(id))
     })
 }

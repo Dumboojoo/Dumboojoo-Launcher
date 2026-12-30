@@ -1,31 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recentGames, selectGames, type Scope, type SortKey } from "./filter";
-import type { Game } from "./types";
-
-function game(id: number, name: string, extra: Partial<Game> = {}): Game {
-  return {
-    id,
-    name,
-    source: "manual",
-    sourceName: name,
-    execPath: null,
-    installDir: null,
-    launchArgs: "",
-    workingDir: null,
-    runAsAdmin: false,
-    favorite: false,
-    missing: false,
-    pictures: { cover: null, hero: null, logo: null, icon: null },
-    sourcePictures: { cover: null, hero: null, logo: null, icon: null },
-    sourcePlaytimeMinutes: null,
-    previousPlaytimeMinutes: 0,
-    playtimeMinutes: 0,
-    addedAt: id,
-    lastPlayedAt: null,
-    collections: [],
-    ...extra,
-  };
-}
+import { testGame as game } from "./testing";
 
 const games = [
   game(1, "Part 10", { lastPlayedAt: 50, playtimeMinutes: 300 }),

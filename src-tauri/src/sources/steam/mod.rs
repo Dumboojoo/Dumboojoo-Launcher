@@ -38,15 +38,20 @@ impl GameSource for SteamSource {
     }
 
     fn launch_plan(&self, game: &Game) -> AppResult<LaunchPlan> {
-        let is_app_id = game.source_id.bytes().all(|letter| letter.is_ascii_digit());
         // Steam would offer to install the game instead of starting it.
-        if !is_app_id || !self.is_present(game) {
+        if !is_app_id(&game.source_id) || !self.is_present(game) {
             return Err(not_installed(game, NAME));
         }
         Ok(LaunchPlan::Link(format!(
             "steam://rungameid/{}",
             game.source_id
         )))
+    }
+
+    /// The page of the game. There is also a link that uninstalls at once, but that
+    /// is up to the user in Steam.
+    fn manage_link(&self, game: &Game) -> Option<String> {
+        is_app_id(&game.source_id).then(|| format!("steam://nav/games/details/{}", game.source_id))
     }
 
     fn is_present(&self, game: &Game) -> bool {
@@ -358,6 +363,10 @@ fn is_tool(id: &str, name: &str, folder: &Path) -> bool {
             .any(|word| rest.starts_with(word))
     });
     is_proton || folder.join("toolmanifest.vdf").is_file()
+}
+
+fn is_app_id(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|letter| letter.is_ascii_digit())
 }
 
 #[cfg(test)]

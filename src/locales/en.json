@@ -25,7 +25,10 @@
     "startAsAdmin": "Start as administrator",
     "addGames": "Add games",
     "importAgain": "Import again",
-    "openSettings": "Open settings"
+    "openSettings": "Open settings",
+    "create": "Create",
+    "openStorage": "Open storage",
+    "showProfile": "Open profile"
   },
   "window": {
     "close": "Close window",
@@ -36,7 +39,10 @@
   "nav": {
     "home": "Home",
     "library": "Library",
-    "settings": "Settings"
+    "settings": "Settings",
+    "statistics": "Statistics",
+    "storage": "Storage",
+    "profile": "Profile"
   },
   "welcome": {
     "continue": "Continue",
@@ -44,7 +50,10 @@
     "firstGameText": "You can add more at any time.",
     "later": "Later",
     "language": "Choose your language",
-    "languageText": "You can change it at any time in the settings."
+    "languageText": "You can change it at any time in the settings.",
+    "profile": "What is your name?",
+    "profileText": "Your profile only exists on this device, without an account. You can also fill it in later.",
+    "skip": "Skip"
   },
   "home": {
     "details": "Details",
@@ -105,7 +114,7 @@
     "play": "Play",
     "relocated": "{game} has a new path.",
     "remove": "Remove from launcher",
-    "removeText": "Only the entry and its images here are removed. The files of the game stay where they are.",
+    "removeText": "The entry, its pictures, your own goals and the playtime measured here are removed. The files of the game stay.",
     "removeTitle": "Remove {game}?",
     "removed": "{game} was removed from the launcher.",
     "removeFavorite": "Remove from favorites",
@@ -131,7 +140,7 @@
     "playtimeWithPrevious": "Measured by {app}, including {time} from before",
     "playtimeNone": "None yet",
     "achievements": {
-      "title": "Achievements",
+      "title": "{launcher} achievements",
       "count": "{unlocked} of {total}",
       "unavailable": "Not available",
       "unavailableSteam": "Steam has not stored any achievements for this game on this device.",
@@ -143,7 +152,9 @@
       "rarity": "{percent} of players have it",
       "showAll": "Show all",
       "showLess": "Show less"
-    }
+    },
+    "storage": "Storage",
+    "storageMeasuring": "Working it out …"
   },
   "add": {
     "addTitle": "Add game",
@@ -284,7 +295,11 @@
       "SOURCE_SCAN": "The games of {launcher} could not be searched.",
       "GAME_IMPORT": "{game} could not be imported.",
       "ARTWORK_ONLINE": "SteamGridDB could not be used.",
-      "KEY_DELETE": "The key could not be deleted from the key store."
+      "KEY_DELETE": "The key could not be deleted from the key store.",
+      "GOAL_NAME_EMPTY": "The goal needs a name.",
+      "SIZE_MEASURE": "The size of {game} could not be worked out: {path}",
+      "SIZE_FOLDER": "This folder cannot be measured: {path}",
+      "LAUNCHER_OPEN": "{launcher} could not be opened."
     },
     "causes": {
       "arguments_invalid": "A quotation mark is missing in the launch options.",
@@ -313,7 +328,9 @@
       "service_problem": "The service sent an unexpected answer.",
       "too_many_requests": "The service received too many requests in a short time.",
       "key_missing": "No API key is saved.",
-      "key_rejected": "The API key is not valid."
+      "key_rejected": "The API key is not valid.",
+      "folder_too_broad": "This folder holds more than one game.",
+      "folder_without_game": "The game file is not in this folder."
     },
     "hints": {
       "COLLECTION_DUPLICATE": "Choose another name.",
@@ -349,7 +366,221 @@
       "service_problem": "Try again later.",
       "too_many_requests": "Wait a few minutes and try again.",
       "key_missing": "Enter your key in the settings.",
-      "key_rejected": "Copy the complete key from the SteamGridDB website again."
+      "key_rejected": "Copy the complete key from the SteamGridDB website again.",
+      "GOAL_NAME_EMPTY": "Enter a name.",
+      "folder_too_broad": "Choose the folder that only holds this game.",
+      "folder_without_game": "Choose the folder that holds the game file."
     }
+  },
+  "dice": {
+    "button": "Roll the dice",
+    "title": "What should I play?",
+    "from": "Choose from",
+    "again": "Roll again",
+    "rolling": "Rolling …",
+    "filters": {
+      "all": "All games",
+      "never": "Never played",
+      "long": "Not played for a long time",
+      "favorites": "Favorites"
+    },
+    "none": {
+      "all": "No game can be played right now. Connect the drive or import your games again.",
+      "never": "You have already played every game that can be played right now.",
+      "long": "No playable game has been waiting for you for more than {days} days.",
+      "favorites": "You have no playable favorites yet. Click the star on a game.",
+      "collection": "There is no playable game in this collection."
+    }
+  },
+  "goals": {
+    "title": "Your own goals",
+    "empty": "Set your own goals for this game, for example “Finish it without a map”.",
+    "add": "Create a goal",
+    "editTitle": "Edit goal",
+    "addTitle": "Create your own goal",
+    "name": "Name",
+    "nameMissing": "Enter a name.",
+    "description": "Description (optional)",
+    "icon": "Symbol",
+    "condition": "When is it reached?",
+    "conditions": {
+      "manual": "I tick it off myself",
+      "playtime": "After a total playtime",
+      "session": "After playing in one go",
+      "days": "After several days of playing"
+    },
+    "hours": "Hours",
+    "days": "Days",
+    "hoursInvalid": "Enter a number, for example 12.5.",
+    "daysInvalid": "Enter a whole number, for example 7.",
+    "measuredOnly": "Only what {app} has measured itself counts for this.",
+    "restarts": "With another condition the goal starts again.",
+    "progress": {
+      "playtime": "Played {current} of {target}",
+      "session": "Longest time in one go: {current} of {target}",
+      "days": "Played on {current} of {target} days",
+      "count": "{current} of {target}"
+    },
+    "tick": "Tick off",
+    "untick": "Remove tick",
+    "reachedOn": "Reached on {date}",
+    "deleteTitle": "Delete the goal “{name}”?",
+    "deleteText": "It also disappears from your showcase. This cannot be undone.",
+    "launcher": "Launcher goals",
+    "launcherText": "They cover all of your games and have nothing to do with Steam achievements.",
+    "reached": "Goal reached",
+    "reachedMany": {
+      "one": "{count} new goal",
+      "other": "{count} new goals"
+    },
+    "reachedManyText": "You can find them in your profile.",
+    "milestones": {
+      "first_session": {
+        "name": "First round",
+        "text": "Play a game that you started here."
+      },
+      "library_10": {
+        "name": "Small collection",
+        "text": "Have 10 games in your library."
+      },
+      "library_50": {
+        "name": "Full shelf",
+        "text": "Have 50 games in your library."
+      },
+      "played_10": {
+        "name": "Curious",
+        "text": "Play 10 different games."
+      },
+      "game_10h": {
+        "name": "Settled in",
+        "text": "Play one game for 10 hours."
+      },
+      "game_50h": {
+        "name": "Regular",
+        "text": "Play one game for 50 hours."
+      },
+      "game_100h": {
+        "name": "All-time favorite",
+        "text": "Play one game for 100 hours."
+      },
+      "total_100h": {
+        "name": "Triple digits",
+        "text": "Play for 100 hours in total."
+      },
+      "total_500h": {
+        "name": "Endurance",
+        "text": "Play for 500 hours in total."
+      },
+      "day_5_games": {
+        "name": "Mixed bag",
+        "text": "Play 5 games in one day."
+      },
+      "streak_7": {
+        "name": "Full week",
+        "text": "Play on 7 days in a row."
+      },
+      "night": {
+        "name": "Night owl",
+        "text": "Play at 3 o’clock at night."
+      },
+      "comeback": {
+        "name": "Old flame",
+        "text": "Return to a game after a break of 90 days."
+      },
+      "own_goal": {
+        "name": "Own rules",
+        "text": "Reach a goal you created yourself."
+      }
+    }
+  },
+  "statistics": {
+    "title": "Statistics",
+    "total": "Total playtime",
+    "totalText": "Including the time from Steam and the time you entered",
+    "month": "Last 30 days",
+    "played": "Games played",
+    "playedOf": "of {total}",
+    "over": "Playtime over time",
+    "period": "Period",
+    "periods": {
+      "days": "Days",
+      "weeks": "Weeks",
+      "months": "Months"
+    },
+    "asTable": "As a table",
+    "asChart": "As a chart",
+    "date": "Date",
+    "week": "Week from {date}",
+    "games": "Games",
+    "measured": "Only playtime that {app} has measured itself since {date}. Steam only tells the total.",
+    "nothing": "Start a game with {app}. Then you can see here when and how long you played.",
+    "quiet": "Nothing was measured in this period.",
+    "top": "Most played games",
+    "sources": "Playtime by source",
+    "nonePlayed": "You have not played a game yet.",
+    "others": "{names} and more",
+    "review": "Your year {year}",
+    "year": "Year",
+    "hours": "Played",
+    "gamesPlayed": "Different games",
+    "daysPlayed": "Days played",
+    "streak": "Longest streak",
+    "streakDays": {
+      "one": "{count} day",
+      "other": "{count} days"
+    },
+    "longest": "Longest time in one go",
+    "bestMonth": "Strongest month",
+    "favorites": "Your games of the year"
+  },
+  "storage": {
+    "title": "Storage",
+    "text": "{app} never deletes anything itself. To uninstall a game, open Steam, Epic Games or the folder of the game from here.",
+    "games": "Games",
+    "other": "Other",
+    "free": "Free",
+    "total": "{free} of {total} free",
+    "measuring": "Working out sizes: {done} of {total}",
+    "measuringStart": "Working out sizes …",
+    "measureAgain": "Work out again",
+    "measure": "Work out",
+    "game": "Game",
+    "size": "Size",
+    "action": "Action",
+    "forgotten": "Large and not played for a long time",
+    "unknown": "Unknown",
+    "missing": "Not found",
+    "atLeast": "at least {size}",
+    "partial": "Some files could not be read.",
+    "problem": "Cannot be measured, why?",
+    "confirm": "Confirm folder",
+    "openSteam": "Open in Steam",
+    "openEpic": "Open Epic Games",
+    "openEpicText": "Find the game in your library there to uninstall it.",
+    "folderTitle": "Does this folder belong to {game}?",
+    "folderText": "{app} adds up everything in it, so nothing else should be in this folder.",
+    "folderOther": "Choose another folder",
+    "folderConfirm": "Yes, work out the size",
+    "folderOthers": "Other games from your library are in this folder too: {names}",
+    "folderChange": "Change folder"
+  },
+  "profile": {
+    "title": "Profile",
+    "noName": "Your profile",
+    "local": "Only on this device",
+    "edit": "Edit profile",
+    "name": "Name",
+    "bio": "About you",
+    "avatar": "Profile picture",
+    "banner": "Banner",
+    "playtime": "Total playtime",
+    "library": "Games in the library",
+    "goals": "Goals reached",
+    "favorites": "Favorite games",
+    "favoritesEmpty": "Show your favorite games here.",
+    "showcase": "Showcase",
+    "showcaseEmpty": "Display goals here that you are proud of.",
+    "showcaseNone": "You have not reached any goals yet.",
+    "chosen": "{count} of {max} chosen"
   }
 }

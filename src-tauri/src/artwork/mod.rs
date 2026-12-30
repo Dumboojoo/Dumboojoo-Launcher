@@ -16,10 +16,7 @@ use uuid::Uuid;
 use self::steamgriddb::Client;
 use crate::{
     errors::{AppError, AppResult, Cause, ErrorCode},
-    library::{
-        PictureKind,
-        images::{self, ImageStore},
-    },
+    library::images::{self, Frame, ImageStore},
 };
 
 #[derive(Debug, Clone)]
@@ -70,11 +67,16 @@ impl Picks {
     }
 
     /// Copies the picture into the library and returns its new name.
-    pub fn import(&self, images: &ImageStore, id: &str, kind: PictureKind) -> AppResult<String> {
+    pub fn import(
+        &self,
+        images: &ImageStore,
+        id: &str,
+        frame: impl Into<Frame>,
+    ) -> AppResult<String> {
         let pick = self.lock().get(id).cloned();
         match pick {
-            Some(Pick::File(path)) => images.import(&path, kind),
-            Some(Pick::Online(picture)) => import_online(images, &picture, kind),
+            Some(Pick::File(path)) => images.import(&path, frame),
+            Some(Pick::Online(picture)) => import_online(images, &picture, frame),
             None => {
                 Err(AppError::new(ErrorCode::ImageImport, Cause::Unknown)
                     .with("path", "SteamGridDB"))
@@ -86,10 +88,10 @@ impl Picks {
 pub fn import_online(
     images: &ImageStore,
     picture: &steamgriddb::Picture,
-    kind: PictureKind,
+    frame: impl Into<Frame>,
 ) -> AppResult<String> {
     let bytes = Client::public()?.download(&picture.url)?;
     images
-        .store(&bytes, kind)
+        .store(&bytes, frame)
         .map_err(|error| error.with("path", "SteamGridDB"))
 }

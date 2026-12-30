@@ -5,6 +5,7 @@
 
 use std::{
     collections::HashSet,
+    fs,
     path::{Path, PathBuf},
 };
 
@@ -27,8 +28,8 @@ mod unix;
 
 pub use current::{
     CAN_RUN_AS_ADMIN, CAN_SET_WORKING_DIR, EPIC_MISSING, GAME_FILE_EXTENSIONS, NAME,
-    STEAM_APP_IN_COMMAND, check_game_file, configure_window, open, open_link, path_key,
-    running_steam_app, start, steam_library,
+    READS_COMMANDS, awake_seconds, check_game_file, configure_window, mounts, open, open_link,
+    path_key, running_steam_app, shared_folders, size_on_disk, start, steam_library,
 };
 
 /// Folders of all Steam installations.
@@ -64,6 +65,22 @@ fn existing(candidates: Vec<PathBuf>) -> Vec<PathBuf> {
         .filter(|folder| folder.is_absolute() && folder.is_dir())
         .filter(|folder| seen.insert(path_key(folder)))
         .collect()
+}
+
+/// Follows all links. What does not exist is added as it is, so that a missing file
+/// still lies in its folder.
+fn real_path(path: &Path) -> PathBuf {
+    let full = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    for folder in full.ancestors() {
+        let Ok(real) = fs::canonicalize(folder) else {
+            continue;
+        };
+        return match full.strip_prefix(folder) {
+            Ok(rest) if !rest.as_os_str().is_empty() => real.join(rest),
+            _ => real,
+        };
+    }
+    full
 }
 
 /// A program the launcher starts itself.
@@ -102,5 +119,18 @@ fn missing_cause(path: &Path) -> Option<Cause> {
         Ok(true) => None,
         Ok(false) => Some(Cause::for_missing_path(path)),
         Err(error) => Some(Cause::from_io(&error)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_file_still_lies_in_its_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = path_key(dir.path());
+        let file = path_key(&dir.path().join("gone").join("game.exe"));
+        assert!(Path::new(&file).starts_with(&folder), "{file} {folder}");
     }
 }

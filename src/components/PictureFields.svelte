@@ -117,7 +117,11 @@
       if (kind && path) void use(kind, path);
     });
     listening.catch((error) => errors.show(error));
-    return () => void listening.then((stop) => stop()).catch(() => {});
+    return () => {
+      // Answers that arrive later belong to a form that is gone.
+      turn++;
+      void listening.then((stop) => stop()).catch(() => {});
+    };
   });
 </script>
 

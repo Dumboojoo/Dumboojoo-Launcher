@@ -1,13 +1,14 @@
 use std::{
     env,
     ffi::OsStr,
+    fs,
     path::{Path, PathBuf},
     process::Command,
 };
 
 use tauri::{Runtime, TitleBarStyle, WebviewWindowBuilder};
 
-pub use super::unix::path_key;
+pub use super::unix::{awake_seconds, path_key, size_on_disk};
 use super::{
     EpicFolders, Program, StartError, has_extension, missing_cause, unix::split_arguments,
 };
@@ -20,10 +21,36 @@ pub const CAN_RUN_AS_ADMIN: bool = false;
 /// macOS starts apps itself and always uses its own working folder.
 pub const CAN_SET_WORKING_DIR: bool = false;
 pub const EPIC_MISSING: Cause = Cause::LauncherMissing;
-pub const STEAM_APP_IN_COMMAND: bool = false;
+pub const READS_COMMANDS: bool = false;
 
 pub fn running_steam_app() -> Option<u32> {
     None
+}
+
+/// Folders that hold many programs, so they never belong to a single game.
+pub fn shared_folders() -> Vec<PathBuf> {
+    let home = env::home_dir().unwrap_or_default();
+    vec![
+        "/Applications".into(),
+        "/System".into(),
+        "/Library".into(),
+        "/Users/Shared".into(),
+        home.join("Applications"),
+        home.join("Library"),
+        home.join("Library/Application Support"),
+    ]
+}
+
+/// Where other drives are, also the ones in the network. The link to the system drive
+/// is left out.
+pub fn mounts() -> Vec<PathBuf> {
+    fs::read_dir("/Volumes")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.path())
+        .collect()
 }
 
 pub fn check_game_file(path: &Path) -> Result<(), Cause> {

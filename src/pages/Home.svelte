@@ -4,6 +4,7 @@
   import GameTitle from "../components/GameTitle.svelte";
   import Icon from "../components/Icon.svelte";
   import PlayButton from "../components/PlayButton.svelte";
+  import { dice } from "../lib/dice.svelte";
   import { recentGames } from "../lib/filter";
   import { formatDay, formatPlaytime } from "../lib/format";
   import { i18n, t } from "../lib/i18n.svelte";
@@ -65,6 +66,9 @@
         {/if}
         <button class="button large" onclick={() => router.go({ name: "game", id: selected.id })}>
           {t("home.details")}
+        </button>
+        <button class="button large" onclick={() => dice.start()}>
+          <Icon name="dice" size={22} />{t("dice.button")}
         </button>
       </div>
     </section>

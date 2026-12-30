@@ -1,6 +1,7 @@
 use std::{
     env,
     ffi::{OsStr, OsString},
+    fs,
     os::unix::{fs::PermissionsExt, process::CommandExt},
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -10,7 +11,7 @@ use std::{
 
 use tauri::{Runtime, WebviewWindowBuilder};
 
-pub use super::unix::path_key;
+pub use super::unix::{awake_seconds, path_key, size_on_disk};
 use super::{
     EpicFolders, Program, StartError, has_extension, missing_cause, unix::split_arguments,
 };
@@ -22,8 +23,9 @@ pub const GAME_FILE_EXTENSIONS: &[&str] = &[];
 pub const CAN_RUN_AS_ADMIN: bool = false;
 pub const CAN_SET_WORKING_DIR: bool = true;
 pub const EPIC_MISSING: Cause = Cause::EpicLinuxMissing;
-/// Steam starts games through a program whose command names the game.
-pub const STEAM_APP_IN_COMMAND: bool = true;
+/// Steam starts games through a program whose command names the game, and Windows
+/// games can only be told apart by their command.
+pub const READS_COMMANDS: bool = true;
 
 pub fn running_steam_app() -> Option<u32> {
     None
@@ -31,6 +33,56 @@ pub fn running_steam_app() -> Option<u32> {
 
 /// "Exec format error": the kernel does not know how to run this file.
 const ENOEXEC: i32 = 8;
+
+/// Folders that hold many programs, so they never belong to a single game.
+pub fn shared_folders() -> Vec<PathBuf> {
+    let home = env::home_dir().unwrap_or_default();
+    let system = [
+        "/bin",
+        "/games",
+        "/mnt",
+        "/opt",
+        "/usr",
+        "/usr/bin",
+        "/usr/games",
+        "/usr/lib",
+        "/usr/local",
+        "/usr/local/bin",
+        "/usr/share",
+        "/var",
+    ];
+    system
+        .into_iter()
+        .map(PathBuf::from)
+        .chain([
+            home.join(".local"),
+            home.join(".local/bin"),
+            home.join(".local/share"),
+        ])
+        .collect()
+}
+
+/// Where drives are mounted, also the ones in the network. Nothing on them is touched,
+/// because one that is gone would not answer.
+pub fn mounts() -> Vec<PathBuf> {
+    fs::read_to_string("/proc/self/mounts")
+        .map(|list| read_mounts(&list))
+        .unwrap_or_default()
+}
+
+fn read_mounts(list: &str) -> Vec<PathBuf> {
+    list.lines()
+        .filter_map(|line| line.split(' ').nth(1))
+        .map(|path| {
+            // Spaces and the like are written as octal numbers.
+            let path = path
+                .replace("\\040", " ")
+                .replace("\\011", "\t")
+                .replace("\\134", "\\");
+            PathBuf::from(path)
+        })
+        .collect()
+}
 
 pub fn check_game_file(path: &Path) -> Result<(), Cause> {
     if let Some(cause) = missing_cause(path) {
@@ -228,7 +280,15 @@ fn without_mount(value: &OsString, mount: &OsString) -> Option<OsString> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
+
+    #[test]
+    fn reads_where_drives_are_mounted() {
+        let list = "/dev/sda1 / ext4 rw 0 0\n//nas/games /mnt/my\\040games cifs rw 0 0\n";
+        assert_eq!(
+            read_mounts(list),
+            [PathBuf::from("/"), PathBuf::from("/mnt/my games")]
+        );
+    }
 
     #[test]
     fn needs_the_executable_bit() {

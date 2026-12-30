@@ -38,7 +38,7 @@
       dialogs.add(id);
     });
     void tick().then(() =>
-      (element.querySelector<HTMLElement>("[data-autofocus]") ?? element).focus(),
+      (element.querySelector<HTMLElement>("[data-autofocus]:not(:disabled)") ?? element).focus(),
     );
     return () => {
       // Svelte only clears the place where the dialog was before it moved.

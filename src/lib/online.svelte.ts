@@ -9,6 +9,8 @@ import type { KeyStatus } from "./types";
 class OnlineStore {
   enabled = $state(false);
   key = $state<KeyStatus>({ present: false, onlyThisSession: false });
+  #searching = false;
+  #again = false;
 
   /** Whether suggestions can be shown. */
   get ready(): boolean {
@@ -33,13 +35,24 @@ class OnlineStore {
    */
   async loadMissing() {
     if (!this.ready) return;
+    // Never two at once: what is new gets its turn afterwards.
+    if (this.#searching) {
+      this.#again = true;
+      return;
+    }
+    this.#searching = true;
+    this.#again = false;
     try {
       const count = await api.loadMissingPictures((game) => library.update(game));
       if (count > 0) toasts.show(tCount("settings.artworkLoaded", count));
     } catch (error) {
       const cause = (error as { cause?: string }).cause;
       if (cause === "key_rejected") errors.show(error);
+      this.#again = false;
+    } finally {
+      this.#searching = false;
     }
+    if (this.#again) await this.loadMissing();
   }
 }
 

@@ -4,6 +4,9 @@ pub mod artwork;
 pub mod games;
 pub mod import;
 pub mod playtime;
+pub mod profile;
+pub mod statistics;
+pub mod storage;
 
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
@@ -11,7 +14,7 @@ use std::{
 };
 
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::{
     brand,
@@ -29,6 +32,21 @@ fn guarded<T>(work: impl FnOnce() -> AppResult<T>) -> AppResult<T> {
     catch_unwind(AssertUnwindSafe(work))
         .unwrap_or_else(|_| Err(AppError::new(ErrorCode::Internal, Cause::Unknown)))
         .inspect_err(AppError::log)
+}
+
+/// For work that takes minutes. Other commands share a few threads, one per processor,
+/// and would have to wait for it.
+async fn in_background<T: Send + 'static>(
+    app: AppHandle,
+    work: impl FnOnce(&AppState) -> AppResult<T> + Send + 'static,
+) -> AppResult<T> {
+    let task = tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        guarded(|| work(&state))
+    });
+    task.await.unwrap_or_else(|error| {
+        Err(AppError::new(ErrorCode::Internal, Cause::Unknown).details(error))
+    })
 }
 
 #[derive(Serialize)]

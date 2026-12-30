@@ -97,6 +97,11 @@ impl GameSource for EpicSource {
             })
     }
 
+    /// Epic has no known link to a single installed game, so this only opens it.
+    fn manage_link(&self, _game: &Game) -> Option<String> {
+        Some("com.epicgames.launcher://".into())
+    }
+
     fn is_present(&self, game: &Game) -> bool {
         game.install_dir.as_deref().is_some_and(Path::is_dir)
     }

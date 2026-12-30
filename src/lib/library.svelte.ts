@@ -25,6 +25,10 @@ class LibraryStore {
   launching = $state<number>();
   /** The game shown large on the home page. */
   selectedId = $state<number>();
+  /** Changes whenever something was played, added or removed. */
+  readonly activity = $derived(
+    this.games.map((game) => `${game.id}:${game.playtimeMinutes}:${game.lastPlayedAt}`).join(),
+  );
   #lastCheck = 0;
 
   game(id: number | undefined): Game | undefined {

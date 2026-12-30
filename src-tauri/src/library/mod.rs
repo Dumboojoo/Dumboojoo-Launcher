@@ -3,8 +3,10 @@
 mod collections;
 pub mod colors;
 mod games;
+mod goals;
 pub mod images;
 mod pictures;
+mod profile;
 mod sessions;
 
 use std::{collections::HashMap, path::PathBuf};
@@ -12,7 +14,9 @@ use std::{collections::HashMap, path::PathBuf};
 use serde::{Deserialize, Serialize};
 
 pub use collections::Collection;
+pub use goals::{GoalBook, GoalForm};
 pub use pictures::{PictureKind, Pictures};
+pub use profile::{Profile, ProfileForm};
 
 use crate::sources::SourceId;
 
@@ -49,6 +53,12 @@ pub struct Game {
     pub added_at: i64,
     pub last_played_at: Option<i64>,
     pub collections: Vec<i64>,
+    /// Only for single games: the folder the user confirmed for measuring.
+    pub size_folder: Option<PathBuf>,
+    pub size_bytes: Option<i64>,
+    pub size_measured_at: Option<i64>,
+    /// Some files could not be read, so the real size is larger.
+    pub size_partial: bool,
 }
 
 /// What to do with a picture when a game is saved.
@@ -99,4 +109,28 @@ pub fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |time| time.as_secs().cast_signed())
+}
+
+/// A single game without anything special, for tests.
+#[cfg(test)]
+pub fn test_game(library: &Library, key: &str) -> i64 {
+    let found = crate::sources::FoundGame {
+        source: SourceId::Manual,
+        source_id: key.into(),
+        name: key.into(),
+        name_is_guess: false,
+        exec_path: Some(key.into()),
+        install_dir: None,
+        stats: None,
+        pictures: Pictures::default(),
+    };
+    let form = GameForm {
+        name: key.into(),
+        launch_args: String::new(),
+        working_dir: None,
+        run_as_admin: false,
+        previous_playtime_minutes: 0,
+        pictures: HashMap::new(),
+    };
+    library.add(&found, &form, &Pictures::default()).unwrap().id
 }

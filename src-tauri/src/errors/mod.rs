@@ -37,6 +37,12 @@ pub enum ErrorCode {
     /// Looking for pictures on SteamGridDB.
     ArtworkOnline,
     KeyDelete,
+    GoalNameEmpty,
+    /// The size of a game on the drive.
+    SizeMeasure,
+    /// The folder for that size.
+    SizeFolder,
+    LauncherOpen,
     CollectionNameEmpty,
     CollectionDuplicate,
     FolderOpen,
@@ -82,6 +88,9 @@ pub enum Cause {
     TooManyRequests,
     KeyMissing,
     KeyRejected,
+    /// It holds more than one game, for example the whole drive.
+    FolderTooBroad,
+    FolderWithoutGame,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -12,6 +12,7 @@ Alle deine Spiele in einer Bibliothek, auf macOS, Windows und Linux. Ohne Konto 
 
 ![Bibliothek](docs/screenshots/library.png)
 ![Startseite](docs/screenshots/home.png)
+![Statistik](docs/screenshots/statistics.png)
 
 Die Spiele auf den Bildern sind erfunden.
 
@@ -29,12 +30,17 @@ Die Spiele auf den Bildern sind erfunden.
 - Startparameter, Arbeitsordner (Windows und Linux), Start als Administrator (Windows)
 - Bibliothek mit Suche, Favoriten, Sammlungen, Sortierung und Filter nach Quelle
 - Startseite mit deinen zuletzt gespielten Spielen
+- Statistiken: Spielzeit pro Tag, Woche und Monat, meistgespielte Spiele, Quellen und dein Jahresrückblick
+- Erfolge: einige für den ganzen Launcher und eigene pro Spiel, durch Spielen geschafft oder selbst abgehakt
+- Lokales Profil mit Bild, Banner, Lieblingsspielen und einer Vitrine für deine Erfolge
+- „Was soll ich spielen?“: Der Würfel sucht dir ein installiertes Spiel aus und startet nie etwas von selbst
+- Speicherplatz-Übersicht: freier Platz pro Laufwerk, Größe jedes Spiels und große Spiele, die du lange nicht gespielt hast
 - Klare Fehlermeldungen, die sagen, was passiert ist und was du tun kannst
 - Deutsch und Englisch, jederzeit umschaltbar
 
 ## Geplant
 
-Statistiken, eigene Achievements, Controller-Modus, Schnellstart, Mods, Sicherung und automatische Updates.
+Controller-Modus, Schnellstart, Mods, Sicherung und automatische Updates.
 
 ## Installation
 

@@ -5,27 +5,38 @@
   import ErrorDialog from "./components/ErrorDialog.svelte";
   import AddOptions from "./components/AddOptions.svelte";
   import Dialog from "./components/Dialog.svelte";
+  import DiceDialog from "./components/DiceDialog.svelte";
   import GameForm from "./components/GameForm.svelte";
+  import GoalBanner from "./components/GoalBanner.svelte";
   import ImportDialog from "./components/ImportDialog.svelte";
+  import ProfileDialog from "./components/ProfileDialog.svelte";
   import Sidebar from "./components/Sidebar.svelte";
+  import SizeDialog from "./components/SizeDialog.svelte";
   import TitleBar from "./components/TitleBar.svelte";
   import Toasts from "./components/Toasts.svelte";
   import { api } from "./lib/api";
   import { dialogs } from "./lib/dialogs.svelte";
   import { app } from "./lib/app.svelte";
+  import { dice } from "./lib/dice.svelte";
   import { errors } from "./lib/errors.svelte";
+  import { goals } from "./lib/goals.svelte";
   import { i18n, t } from "./lib/i18n.svelte";
   import { importer } from "./lib/importer.svelte";
   import { library } from "./lib/library.svelte";
   import { online } from "./lib/online.svelte";
   import { playing } from "./lib/playing.svelte";
   import { recentGames } from "./lib/filter";
+  import { profile } from "./lib/profile.svelte";
   import { router } from "./lib/router.svelte";
+  import { sizes } from "./lib/sizes.svelte";
   import { theme } from "./lib/theme.svelte";
   import GamePage from "./pages/GamePage.svelte";
   import Home from "./pages/Home.svelte";
   import Library from "./pages/Library.svelte";
+  import Profile from "./pages/Profile.svelte";
   import Settings from "./pages/Settings.svelte";
+  import Statistics from "./pages/Statistics.svelte";
+  import Storage from "./pages/Storage.svelte";
   import Welcome from "./pages/Welcome.svelte";
 
   let phase = $state<"starting" | "failed" | "welcome" | "ready">("starting");
@@ -33,12 +44,18 @@
   const openGame = $derived(page.name === "game" ? library.game(page.id) : undefined);
 
   /** The game whose colours the interface takes on. Lists stay neutral. */
-  const shownGame = $derived(
-    page.name === "home"
-      ? (library.game(library.selectedId) ?? recentGames(library.games, 1)[0])
-      : openGame,
-  );
+  const shownGame = $derived.by(() => {
+    if (dice.open && dice.result) return dice.result;
+    if (page.name !== "home") return openGame;
+    return library.game(library.selectedId) ?? recentGames(library.games, 1)[0];
+  });
   $effect(() => void theme.show(shownGame));
+
+  // Whatever changes in the library can reach a goal.
+  $effect(() => {
+    void library.activity;
+    if (phase === "ready") void goals.check();
+  });
 
   /** After coming back, for example from a game. */
   function refresh() {
@@ -54,7 +71,7 @@
       const settings = await api.getSettings();
       i18n.use(settings.language ?? i18n.suggested());
       theme.enabled = settings.coverColors;
-      await library.load();
+      await Promise.all([library.load(), profile.load()]);
       phase = settings.language ? "ready" : "welcome";
       void library.checkFiles();
       void library.refreshPlaytimes();
@@ -97,10 +114,16 @@
     {:else if phase === "ready"}
       {#if page.name === "settings"}
         <div class="view" in:fade={{ duration: 160 }}><Settings /></div>
+      {:else if page.name === "profile"}
+        <div class="view" in:fade={{ duration: 160 }}><Profile /></div>
       {:else if library.games.length === 0}
         <EmptyLibrary />
       {:else if page.name === "home"}
         <div class="view" in:fade={{ duration: 160 }}><Home /></div>
+      {:else if page.name === "statistics"}
+        <div class="view" in:fade={{ duration: 160 }}><Statistics /></div>
+      {:else if page.name === "storage"}
+        <div class="view" in:fade={{ duration: 160 }}><Storage /></div>
       {:else}
         <div class="with-sidebar">
           <Sidebar />
@@ -124,7 +147,11 @@
 {#if library.editor}
   {#key library.editor}<GameForm editor={library.editor} />{/key}
 {/if}
+{#if dice.open}<DiceDialog />{/if}
+{#if profile.editing}<ProfileDialog />{/if}
+{#if sizes.asking}<SizeDialog game={sizes.asking} />{/if}
 <ErrorDialog />
+<GoalBanner />
 <Toasts />
 
 <style>

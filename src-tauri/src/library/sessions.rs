@@ -3,7 +3,7 @@
 use rusqlite::params;
 
 use super::Library;
-use crate::errors::AppResult;
+use crate::{errors::AppResult, history::Session, platform};
 
 /// A session without an end, because the game runs or the launcher was closed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,14 +12,17 @@ pub struct OpenSession {
     pub game: i64,
     pub started_at: i64,
     pub last_seen_at: i64,
+    /// `platform::awake_seconds` at that moment.
+    pub last_seen_awake: Option<i64>,
     pub processes: String,
 }
 
 impl Library<'_> {
     pub fn start_session(&self, game: i64, at: i64) -> AppResult<i64> {
         self.connection.execute(
-            "INSERT INTO sessions (game_id, started_at, last_seen_at) VALUES (?1, ?2, ?2)",
-            [game, at],
+            "INSERT INTO sessions (game_id, started_at, last_seen_at, last_seen_awake)
+             VALUES (?1, ?2, ?2, ?3)",
+            params![game, at, platform::awake_seconds()],
         )?;
         Ok(self.connection.last_insert_rowid())
     }
@@ -27,8 +30,9 @@ impl Library<'_> {
     /// Notes that the game was still running, in case the launcher crashes.
     pub fn touch_session(&self, session: i64, at: i64) -> AppResult<()> {
         self.connection.execute(
-            "UPDATE sessions SET last_seen_at = max(last_seen_at, ?2) WHERE id = ?1",
-            [session, at],
+            "UPDATE sessions SET last_seen_at = max(last_seen_at, ?2), last_seen_awake = ?3
+             WHERE id = ?1",
+            params![session, at, platform::awake_seconds()],
         )?;
         Ok(())
     }
@@ -57,9 +61,26 @@ impl Library<'_> {
         Ok(())
     }
 
+    /// All sessions. One that still runs counts up to now, or nearly.
+    pub fn sessions(&self) -> AppResult<Vec<Session>> {
+        let mut statement = self.connection.prepare(
+            "SELECT game_id, started_at, coalesce(ended_at, last_seen_at) FROM sessions",
+        )?;
+        let sessions = statement
+            .query_map([], |row| {
+                Ok(Session {
+                    game: row.get(0)?,
+                    start: row.get(1)?,
+                    end: row.get(2)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?;
+        Ok(sessions)
+    }
+
     pub fn open_sessions(&self) -> AppResult<Vec<OpenSession>> {
         let mut statement = self.connection.prepare(
-            "SELECT id, game_id, started_at, last_seen_at, processes FROM sessions
+            "SELECT id, game_id, started_at, last_seen_at, last_seen_awake, processes FROM sessions
              WHERE ended_at IS NULL ORDER BY id",
         )?;
         let sessions = statement
@@ -69,7 +90,8 @@ impl Library<'_> {
                     game: row.get(1)?,
                     started_at: row.get(2)?,
                     last_seen_at: row.get(3)?,
-                    processes: row.get(4)?,
+                    last_seen_awake: row.get(4)?,
+                    processes: row.get(5)?,
                 })
             })?
             .collect::<Result<_, _>>()?;

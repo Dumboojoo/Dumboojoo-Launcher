@@ -5,6 +5,8 @@ mod matching;
 mod watch;
 
 use std::{
+    ffi::OsString,
+    path::{Path, PathBuf},
     sync::{Condvar, Mutex, MutexGuard, PoisonError},
     thread,
     time::Duration,
@@ -15,8 +17,8 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use tauri::{AppHandle, Emitter, Manager};
 
 use self::{
-    matching::{Process, Target},
-    watch::{Phase, START_LIMIT, START_LIMIT_LAUNCHER, Step},
+    matching::{Process, Target, holds_any},
+    watch::{Phase, START_LIMIT, START_LIMIT_LAUNCHER, Step, slept_at},
 };
 use crate::{
     errors::{AppError, AppResult},
@@ -66,8 +68,10 @@ impl Tracker {
         self.watched.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Waits for a game that was started at `since` to appear.
-    pub fn expect(&self, game: &Game, since: i64, root: Option<u32>) {
+    /// Waits for a game that was started at `since` to appear. `games` are all games
+    /// of the library.
+    pub fn expect(&self, game: &Game, games: &[Game], since: i64, root: Option<u32>) {
+        let target = target(game, games).started(since - TOLERANCE, root);
         let mut watched = self.lock();
         if watched
             .iter()
@@ -82,7 +86,7 @@ impl Tracker {
         };
         watched.push(Watched {
             game: game.id,
-            target: target(game).started(since - TOLERANCE, root),
+            target,
             phase: Phase::Waiting {
                 until: now() + limit,
             },
@@ -103,16 +107,20 @@ impl Tracker {
             let index = watched.iter().position(|one| one.game == game);
             index.map(|index| watched.swap_remove(index))
         };
-        let Some(session) = stopped.and_then(|one| one.session) else {
-            return Ok(());
+        let ended = stopped.and_then(|one| one.session).map(|session| {
+            app.state::<AppState>().with_db(|db| {
+                let library = Library::new(db);
+                library.end_session(session, now())?;
+                library.game(game)
+            })
+        });
+        // The interface must never go on showing a game that is no longer watched.
+        let (changed, result) = match ended.transpose() {
+            Ok(game) => (game.into_iter().collect(), Ok(())),
+            Err(error) => (Vec::new(), Err(error)),
         };
-        let game = app.state::<AppState>().with_db(|db| {
-            let library = Library::new(db);
-            library.end_session(session, now())?;
-            library.game(game)
-        })?;
-        self.announce(app, vec![game]);
-        Ok(())
+        self.announce(app, changed);
+        result
     }
 
     /// A removed game takes its sessions with it.
@@ -151,9 +159,10 @@ impl Tracker {
         let sessions = state.with_db(|db| Library::new(db).open_sessions())?;
         if !sessions.is_empty() {
             let processes = Scanner::new().map(|mut scanner| scanner.scan());
+            let games = state.with_db(|db| Library::new(db).games())?;
             for open in sessions {
-                let game = state.with_db(|db| Library::new(db).game(open.game));
-                let mut target = game.ok().map(|game| target(&game));
+                let game = games.iter().find(|game| game.id == open.game);
+                let mut target = game.map(|game| target(game, &games));
                 let still_running =
                     target
                         .as_mut()
@@ -161,17 +170,36 @@ impl Tracker {
                         .is_some_and(|(target, processes)| {
                             target.resume(open.started_at, &open.processes, processes)
                         });
-                match target {
-                    Some(target) if still_running => tracker.lock().push(Watched {
+                let Some(target) = target.filter(|_| still_running) else {
+                    state.with_db(|db| Library::new(db).end_session(open.id, open.last_seen_at))?;
+                    continue;
+                };
+                let now = now();
+                let slept = open
+                    .last_seen_awake
+                    .zip(platform::awake_seconds())
+                    .and_then(|(then, awake)| slept_at(open.last_seen_at, then, now, awake));
+                let watched = match slept {
+                    None => Watched {
                         game: open.game,
                         target,
-                        phase: Phase::playing(open.started_at, now()),
+                        phase: Phase::playing(open.started_at, now),
                         session: Some(open.id),
                         noted: open.processes,
-                    }),
-                    _ => state
-                        .with_db(|db| Library::new(db).end_session(open.id, open.last_seen_at))?,
-                }
+                    },
+                    Some(end) => Watched {
+                        game: open.game,
+                        target,
+                        phase: Phase::playing(now, now),
+                        session: Some(state.with_db(|db| {
+                            let library = Library::new(db);
+                            library.end_session(open.id, end)?;
+                            library.start_session(open.game, now)
+                        })?),
+                        noted: String::new(),
+                    },
+                };
+                tracker.lock().push(watched);
             }
         }
         *resumed = true;
@@ -207,9 +235,20 @@ fn running(watched: &[Watched]) -> Vec<Running> {
         .collect()
 }
 
-fn target(game: &Game) -> Target {
+fn target(game: &Game, games: &[Game]) -> Target {
+    let others = || {
+        games
+            .iter()
+            .filter(|other| other.id != game.id)
+            .filter_map(|other| other.exec_path.as_deref())
+    };
+    // If several games share a folder, only the chosen file tells them apart.
+    let folder = game
+        .install_dir
+        .as_deref()
+        .filter(|folder| game.source != SourceId::Manual || !holds_any(folder, others()));
     Target::new(
-        game.install_dir.as_deref(),
+        folder,
         game.exec_path.as_deref(),
         (game.source == SourceId::Steam).then_some(game.source_id.as_str()),
     )
@@ -261,7 +300,9 @@ fn run(app: &AppHandle) {
                     Ok(game) => changed.extend(game),
                     Err(error) => {
                         error.log();
-                        return false;
+                        // The next note tries again. After the other steps the state of
+                        // the session is unclear, so it ends with what is known.
+                        return matches!(step, Step::Nothing | Step::Note(_));
                     }
                 }
                 step != Step::GiveUp
@@ -345,11 +386,17 @@ impl Scanner {
     }
 
     fn scan(&mut self) -> Vec<Process> {
+        // On macOS and Linux a program can turn into another one.
+        let often = if cfg!(windows) {
+            UpdateKind::OnlyIfNotSet
+        } else {
+            UpdateKind::Always
+        };
         let mut wanted = ProcessRefreshKind::nothing()
-            .with_exe(UpdateKind::OnlyIfNotSet)
+            .with_exe(often)
             .without_tasks();
-        if platform::STEAM_APP_IN_COMMAND {
-            wanted = wanted.with_cmd(UpdateKind::OnlyIfNotSet);
+        if platform::READS_COMMANDS {
+            wanted = wanted.with_cmd(often).with_cwd(often);
         }
         self.system
             .refresh_processes_specifics(ProcessesToUpdate::All, true, wanted);
@@ -362,19 +409,44 @@ impl Scanner {
                 parent: process.parent().map(|parent| parent.as_u32()),
                 started_at: process.start_time().cast_signed(),
                 name: process.name().to_string_lossy().into_owned(),
-                file: process
-                    .exe()
-                    .filter(|file| !file.as_os_str().is_empty())
-                    .map(Into::into),
+                file: windows_file(process.cmd(), process.cwd()).or_else(|| {
+                    process
+                        .exe()
+                        .filter(|file| !file.as_os_str().is_empty())
+                        .map(Into::into)
+                }),
                 steam_app: steam_app(process.cmd()),
             })
             .collect()
     }
 }
 
+/// On Linux, a Windows game runs inside another program (Wine). Its own file is only
+/// named in the command: `Z:\games\game.exe`, where Z: is the whole computer. Other
+/// drives are made up, but such games run in their own folder.
+fn windows_file(command: &[OsString], working_dir: Option<&Path>) -> Option<PathBuf> {
+    let file = command.first()?.to_str()?.replace('\\', "/");
+    let small = file.to_lowercase();
+    if !small.ends_with(".exe") {
+        return None;
+    }
+    if let Some(path) = file.strip_prefix("Z:").or_else(|| file.strip_prefix("z:")) {
+        return Some(path.into());
+    }
+    if file.starts_with('/') {
+        return Some(file.into());
+    }
+    // The programs of Wine itself.
+    if small.contains(":/windows/") {
+        return None;
+    }
+    let name = file.rsplit('/').next()?;
+    Some(working_dir?.join(name))
+}
+
 /// On Linux, Steam starts every game through a program that names its number:
 /// `reaper SteamLaunch AppId=10 -- …`
-fn steam_app(command: &[std::ffi::OsString]) -> Option<String> {
+fn steam_app(command: &[OsString]) -> Option<String> {
     let start = command.iter().position(|part| part == "SteamLaunch")?;
     command
         .get(start + 1)?
@@ -402,6 +474,25 @@ mod tests {
         assert!(target.is_running(&processes), "{own:?}");
         scanner.own_id = std::process::id();
         assert!(!target.is_running(&scanner.scan()));
+    }
+
+    #[test]
+    fn finds_the_file_of_a_windows_game_on_linux() {
+        let file = |command: &str, folder: Option<&str>| {
+            windows_file(&[command.into(), "-x".into()], folder.map(Path::new))
+        };
+        let path = |text: &str| Some(PathBuf::from(text));
+        assert_eq!(
+            file(r"Z:\g\Tiny Farm\a.EXE", None),
+            path("/g/Tiny Farm/a.EXE")
+        );
+        assert_eq!(file("/g/a.exe", None), path("/g/a.exe"));
+        let here = Path::new("/g").join("a.exe");
+        assert_eq!(file(r"S:\common\a.exe", Some("/g")), Some(here));
+        assert_eq!(file(r"C:\windows\system32\services.exe", Some("/g")), None);
+        assert_eq!(file(r"S:\common\a.exe", None), None);
+        assert_eq!(file("/bin/sh", Some("/g")), None);
+        assert_eq!(windows_file(&[], None), None);
     }
 
     #[test]

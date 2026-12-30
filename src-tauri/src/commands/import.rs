@@ -180,9 +180,20 @@ fn import_game(state: &AppState, found: &FoundGame, problems: &mut Vec<AppError>
             });
         pictures.set(kind, new);
     }
-    let saved = state.with_db(|db| Library::new(db).import(found, &pictures));
+    let saved = state.with_db(|db| {
+        let library = Library::new(db);
+        // The search for pictures can have filled a gap in the meantime.
+        if let Some(game) = library.find(found.source, &found.source_id)? {
+            for kind in PictureKind::ALL {
+                if found.pictures.get(kind).is_none() {
+                    pictures.set(kind, game.source_pictures.get(kind).cloned());
+                }
+            }
+        }
+        library.import(found, &pictures)
+    });
     match &saved {
-        Ok(_) => delete_unused(state, &current, &pictures),
+        Ok(game) => delete_unused(state, &current, &game.source_pictures),
         Err(_) => delete_unused(state, &pictures, &current),
     }
     saved.map(drop)

@@ -5,10 +5,11 @@ use std::{
 
 use rusqlite::{OptionalExtension, Row, named_params, params};
 
-use super::{Game, GameForm, Library, Pictures, now};
+use super::{Game, GameForm, Library, PictureChange, PictureKind, Pictures, now};
 use crate::{
     errors::{AppError, AppResult, Cause, ErrorCode},
     sources::{FoundGame, SourceId, Stats},
+    storage::Size,
 };
 
 const COLUMNS: &str = "id, source, source_id, name, custom_name, exec_path, install_dir, launch_args, \
@@ -16,6 +17,7 @@ const COLUMNS: &str = "id, source, source_id, name, custom_name, exec_path, inst
      cover_image, hero_image, logo_image, icon_image, \
      source_cover, source_hero, source_logo, source_icon, artwork_searched, \
      source_playtime_minutes, source_last_played_at, previous_playtime_minutes, \
+     size_folder, size_bytes, size_measured_at, size_partial, \
      (SELECT coalesce(sum(ended_at - started_at), 0) FROM sessions \
       WHERE game_id = games.id AND ended_at IS NOT NULL) AS measured_seconds";
 
@@ -128,11 +130,17 @@ impl Library<'_> {
         let custom_name = custom_name(&form.name, &game.source_name)?;
         // Another name can find pictures the old one did not.
         let renamed = custom_name.as_ref().unwrap_or(&game.source_name) != &game.name;
+        // A picture the user does not want must not be filled in again.
+        let gap = PictureKind::ALL
+            .into_iter()
+            .filter(|kind| matches!(form.pictures.get(kind), Some(PictureChange::Remove)))
+            .any(|kind| own.get(kind).is_none() && source.get(kind).is_none());
         self.connection.execute(
             "UPDATE games SET custom_name = :custom_name, launch_args = :launch_args,
                               working_dir = :working_dir, run_as_admin = :run_as_admin,
                               previous_playtime_minutes = :previous,
-                              artwork_searched = iif(:renamed, 0, artwork_searched)
+                              artwork_searched =
+                                iif(:renamed, 0, iif(:gap, 1, artwork_searched))
              WHERE id = :id",
             named_params! {
                 ":id": id,
@@ -142,6 +150,7 @@ impl Library<'_> {
                 ":run_as_admin": form.run_as_admin,
                 ":previous": form.previous_playtime_minutes,
                 ":renamed": renamed,
+                ":gap": gap,
             },
         )?;
         self.connection.execute(
@@ -163,15 +172,32 @@ impl Library<'_> {
         Ok(())
     }
 
-    /// Stores pictures that were found online and remembers that the search is done.
-    pub fn finish_artwork_search(&self, id: i64, source: &Pictures) -> AppResult<Game> {
-        self.set_source_pictures(id, source)?;
-        self.set(
-            id,
-            "UPDATE games SET artwork_searched = ?2 WHERE id = ?1",
-            true,
+    /// Stores a picture that was found online. Fills only gaps, and nothing at all if
+    /// the game has another name by now or needs no search any more: returns `None`.
+    pub fn fill_picture(
+        &self,
+        searched: &Game,
+        kind: PictureKind,
+        picture: &str,
+    ) -> AppResult<Option<Game>> {
+        let game = self.game(searched.id)?;
+        if game.name != searched.name || game.artwork_searched || game.picture(kind).is_some() {
+            return Ok(None);
+        }
+        let mut source = game.source_pictures;
+        source.set(kind, Some(picture.to_owned()));
+        self.set_source_pictures(game.id, &source)?;
+        self.game(game.id).map(Some)
+    }
+
+    /// Remembers that this game was searched under this name.
+    pub fn finish_artwork_search(&self, searched: &Game) -> AppResult<()> {
+        self.connection.execute(
+            "UPDATE games SET artwork_searched = 1
+             WHERE id = ?1 AND coalesce(custom_name, name) = ?2",
+            params![searched.id, searched.name],
         )?;
-        self.game(id)
+        Ok(())
     }
 
     /// Takes over new playtimes from a source and returns the games that changed.
@@ -215,6 +241,8 @@ impl Library<'_> {
              VALUES (:source, :source_id, :name, :exec_path, :install_dir, :cover, :hero, :logo,
                      :icon, :playtime, :last_played, :added_at)
              ON CONFLICT (source, source_id) DO UPDATE SET
+               size_bytes = iif(install_dir IS excluded.install_dir, size_bytes, NULL),
+               size_measured_at = iif(install_dir IS excluded.install_dir, size_measured_at, NULL),
                name = iif(:name_is_guess, name, excluded.name),
                exec_path = excluded.exec_path,
                install_dir = excluded.install_dir,
@@ -263,7 +291,8 @@ impl Library<'_> {
         let working_dir = game.working_dir.filter(|folder| folder.is_dir());
         self.connection.execute(
             "UPDATE games SET source_id = ?2, exec_path = ?3, install_dir = ?4,
-                              working_dir = ?5, missing = 0
+                              working_dir = ?5, missing = 0, size_folder = NULL,
+                              size_bytes = NULL, size_measured_at = NULL, size_partial = 0
              WHERE id = ?1",
             params![
                 id,
@@ -272,6 +301,35 @@ impl Library<'_> {
                 found.install_dir.as_deref().map(to_text),
                 working_dir.as_deref().map(to_text),
             ],
+        )?;
+        self.game(id)
+    }
+
+    /// Stores a size, unless the game was removed or got another folder while it was
+    /// measured.
+    pub fn set_size(&self, measured: &Game, size: Size, at: i64) -> AppResult<Option<Game>> {
+        let changed = self.connection.execute(
+            "UPDATE games SET size_bytes = ?2, size_partial = ?3, size_measured_at = ?4
+             WHERE id = ?1 AND install_dir IS ?5 AND size_folder IS ?6",
+            params![
+                measured.id,
+                size.bytes,
+                size.partial,
+                at,
+                measured.install_dir.as_deref().map(to_text),
+                measured.size_folder.as_deref().map(to_text),
+            ],
+        )?;
+        (changed > 0).then(|| self.game(measured.id)).transpose()
+    }
+
+    pub fn set_size_folder(&self, id: i64, folder: &Path) -> AppResult<Game> {
+        self.set(
+            id,
+            "UPDATE games SET size_folder = ?2, size_bytes = NULL, size_measured_at = NULL,
+                              size_partial = 0
+             WHERE id = ?1",
+            to_text(folder),
         )?;
         self.game(id)
     }
@@ -369,6 +427,10 @@ fn read_game(row: &Row<'_>) -> rusqlite::Result<Option<Game>> {
             .get::<_, Option<i64>>("last_played_at")?
             .max(row.get("source_last_played_at")?),
         collections: Vec::new(),
+        size_folder: path("size_folder")?,
+        size_bytes: row.get("size_bytes")?,
+        size_measured_at: row.get("size_measured_at")?,
+        size_partial: row.get("size_partial")?,
     }))
 }
 
@@ -623,17 +685,84 @@ mod tests {
     }
 
     #[test]
+    fn a_size_belongs_to_its_folder() {
+        let connection = db::open_in_memory();
+        let library = Library::new(&connection);
+        let game = library
+            .add(&found("a"), &form("A"), &Pictures::default())
+            .unwrap();
+        let size = Size {
+            bytes: 5_000_000_000,
+            partial: true,
+        };
+        let folder = library.set_size_folder(game.id, Path::new("f")).unwrap();
+        // Measured before the folder was confirmed.
+        assert!(library.set_size(&game, size, 9).unwrap().is_none());
+        let known = library.set_size(&folder, size, 9).unwrap().unwrap();
+        assert_eq!(known.size_bytes, Some(5_000_000_000));
+        assert!(known.size_partial);
+        let moved = library.relocate(game.id, &found("b")).unwrap();
+        assert_eq!((moved.size_bytes, moved.size_folder), (None, None));
+
+        let mut steam = FoundGame {
+            source: SourceId::Steam,
+            source_id: "10".into(),
+            install_dir: Some("x".into()),
+            ..found("x")
+        };
+        let game = library.import(&steam, &Pictures::default()).unwrap();
+        library.set_size(&game, size, 9).unwrap();
+        let same = library.import(&steam, &Pictures::default()).unwrap();
+        assert_eq!(same.size_bytes, Some(5_000_000_000));
+        steam.install_dir = Some("y".into());
+        let other = library.import(&steam, &Pictures::default()).unwrap();
+        assert_eq!((other.size_bytes, other.size_measured_at), (None, None));
+    }
+
+    #[test]
     fn a_new_name_allows_another_search_for_pictures() {
         let connection = db::open_in_memory();
         let library = Library::new(&connection);
         let none = Pictures::default();
         let game = library.add(&found("a"), &form("A"), &none).unwrap();
-        let searched = library.finish_artwork_search(game.id, &none).unwrap();
-        assert!(searched.artwork_searched);
+        library.finish_artwork_search(&game).unwrap();
+        assert!(library.game(game.id).unwrap().artwork_searched);
         let same = library.update(game.id, &form("A"), &none, &none).unwrap();
         assert!(same.artwork_searched);
         let other = library.update(game.id, &form("B"), &none, &none).unwrap();
         assert!(!other.artwork_searched);
+
+        // A search that began under the old name.
+        library.finish_artwork_search(&game).unwrap();
+        assert!(!library.game(game.id).unwrap().artwork_searched);
+        let fill = |game: &Game| {
+            library
+                .fill_picture(game, PictureKind::Logo, "l.png")
+                .unwrap()
+        };
+        assert!(fill(&game).is_none());
+        let filled = fill(&other).unwrap();
+        assert_eq!(filled.source_pictures.logo.as_deref(), Some("l.png"));
+        assert!(fill(&other).is_none());
+    }
+
+    #[test]
+    fn a_removed_picture_is_not_searched_again() {
+        let connection = db::open_in_memory();
+        let library = Library::new(&connection);
+        let none = Pictures::default();
+        let game = library.add(&found("a"), &form("A"), &none).unwrap();
+        let mut form = form("A");
+        form.pictures
+            .insert(PictureKind::Logo, PictureChange::Remove);
+        let saved = library.update(game.id, &form, &none, &none).unwrap();
+        assert!(saved.artwork_searched);
+        assert!(
+            library
+                .fill_picture(&saved, PictureKind::Logo, "l.png")
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]

@@ -1,7 +1,11 @@
 //! Looks for pictures on <https://www.steamgriddb.com>. Only used if the user has
 //! switched it on and entered a key of their own.
 
-use std::{io::Read, thread, time::Duration};
+use std::{
+    io::Read,
+    thread,
+    time::{Duration, Instant},
+};
 
 use reqwest::{StatusCode, Url, blocking, redirect};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -17,6 +21,8 @@ const DOMAIN: &str = "steamgriddb.com";
 /// The page where users find their key.
 pub const KEY_PAGE: &str = "https://www.steamgriddb.com/profile/preferences/api";
 const TIMEOUT: Duration = Duration::from_secs(20);
+/// For a whole picture, however slowly it arrives.
+const DOWNLOAD_LIMIT: Duration = Duration::from_secs(180);
 const RESULTS: usize = 24;
 
 /// A game as SteamGridDB knows it.
@@ -108,11 +114,17 @@ impl Client {
 
     /// Only a game that is certainly the right one, for pictures nobody looks at first.
     pub fn find_certain(&self, game: &Game) -> AppResult<Option<Match>> {
-        let found = self.find(game.source, &game.source_id, &game.name)?;
+        if game.source == SourceId::Steam
+            && let Some(found) = self.get::<Match>(&["games", "steam", &game.source_id], &[])?
+        {
+            return Ok(Some(found));
+        }
+        // From here on it is only a name, for Steam games too.
+        let found = self.find(SourceId::Manual, "", &game.name)?;
         Ok(found
             .into_iter()
             .next()
-            .filter(|found| game.source == SourceId::Steam || same_title(&found.name, &game.name)))
+            .filter(|found| same_title(&found.name, &game.name)))
     }
 
     pub fn pictures(&self, game: u64, kind: PictureKind) -> AppResult<Vec<Picture>> {
@@ -145,18 +157,16 @@ impl Client {
                 .get(address)
                 .send()
                 .map_err(|error| failed(network_cause(&error)).details(error.without_url()))?;
-            if !answer.status().is_success() {
-                return Err(failed(Cause::ServiceProblem).details(answer.status()));
+            match answer.status() {
+                status if status.is_success() => {}
+                // Only this one picture is gone, everything else still works.
+                status @ (StatusCode::NOT_FOUND | StatusCode::GONE) => {
+                    return Err(failed(Cause::ImageUnreadable).details(status));
+                }
+                status => return Err(failed(Cause::ServiceProblem).details(status)),
             }
-            let mut bytes = Vec::new();
-            answer
-                .take(MAX_FILE_BYTES + 1)
-                .read_to_end(&mut bytes)
-                .map_err(|error| failed(Cause::Offline).details(error))?;
-            if bytes.len() as u64 > MAX_FILE_BYTES {
-                return Err(failed(Cause::ImageTooLarge));
-            }
-            Ok(bytes)
+            read_within(answer, DOWNLOAD_LIMIT)
+                .map_err(|(cause, details)| failed(cause).details(details))
         })
     }
 
@@ -210,6 +220,28 @@ impl Client {
                     .map_err(|error| failed(Cause::ServiceProblem).details(error.without_url())),
             }
         })
+    }
+}
+
+/// The time limit of the web client only counts for each small part.
+fn read_within(mut answer: impl Read, limit: Duration) -> Result<Vec<u8>, (Cause, String)> {
+    let start = Instant::now();
+    let mut bytes = Vec::new();
+    let mut part = vec![0; 64 * 1024];
+    loop {
+        let length = answer
+            .read(&mut part)
+            .map_err(|error| (Cause::Offline, error.to_string()))?;
+        if length == 0 {
+            return Ok(bytes);
+        }
+        bytes.extend(part.iter().take(length));
+        if bytes.len() as u64 > MAX_FILE_BYTES {
+            return Err((Cause::ImageTooLarge, String::new()));
+        }
+        if start.elapsed() > limit {
+            return Err((Cause::Offline, "the download took too long".into()));
+        }
     }
 }
 
@@ -324,6 +356,39 @@ mod tests {
         assert!(found.is_empty());
         assert!(asked.recv().unwrap().0.contains("/games/steam/10 "));
         assert!(asked.recv().unwrap().0.contains("/autocomplete/A "));
+    }
+
+    #[test]
+    fn another_game_with_a_similar_name_is_not_certain() {
+        use crate::library::{Library, test_game};
+
+        let connection = crate::db::open_in_memory();
+        let library = Library::new(&connection);
+        let mut game = library.game(test_game(&library, "Tiny Farm Demo")).unwrap();
+        game.source = SourceId::Steam;
+        let similar = r#"{"data":[{"id":1,"name":"Tiny Farm 2"}]}"#;
+        let same = r#"{"data":[{"id":2,"name":"Tiny Farm: Demo"}]}"#;
+        for (body, expected) in [(similar, None), (same, Some(2))] {
+            let (address, _asked) = server(vec![(404, "{}".into()), (200, body.into())]);
+            let found = client(&address).find_certain(&game).unwrap();
+            assert_eq!(found.map(|found| found.id), expected);
+        }
+    }
+
+    #[test]
+    fn a_download_is_not_allowed_to_take_forever() {
+        struct Slow;
+        impl Read for Slow {
+            fn read(&mut self, part: &mut [u8]) -> std::io::Result<usize> {
+                thread::sleep(Duration::from_millis(2));
+                part[0] = 1;
+                Ok(1)
+            }
+        }
+        let (cause, _) = read_within(Slow, Duration::from_millis(20)).unwrap_err();
+        assert_eq!(cause, Cause::Offline);
+        let bytes = read_within(&[7; 200_000][..], DOWNLOAD_LIMIT).unwrap();
+        assert_eq!(bytes.len(), 200_000);
     }
 
     #[test]

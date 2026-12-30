@@ -12,8 +12,9 @@ use tauri::{Runtime, WebviewWindowBuilder};
 use windows_sys::Win32::{
     Foundation::{
         ERROR_BAD_EXE_FORMAT, ERROR_CANCELLED, ERROR_ELEVATION_REQUIRED,
-        ERROR_EXE_MACHINE_TYPE_MISMATCH, ERROR_SUCCESS,
+        ERROR_EXE_MACHINE_TYPE_MISMATCH, ERROR_SUCCESS, GetLastError, SetLastError,
     },
+    Storage::FileSystem::{GetCompressedFileSizeW, INVALID_FILE_SIZE},
     System::Com::{
         COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
     },
@@ -21,13 +22,14 @@ use windows_sys::Win32::{
         HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD,
         RRF_RT_REG_SZ, RegGetValueW,
     },
+    System::WindowsProgramming::QueryUnbiasedInterruptTime,
     UI::{
         Shell::{SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW},
         WindowsAndMessaging::SW_SHOWNORMAL,
     },
 };
 
-use super::{EpicFolders, Program, StartError, has_extension, missing_cause};
+use super::{EpicFolders, Program, StartError, has_extension, missing_cause, real_path};
 use crate::errors::Cause;
 
 const CREATE_NEW_CONSOLE: u32 = 0x10;
@@ -38,7 +40,7 @@ pub const CAN_RUN_AS_ADMIN: bool = true;
 pub const CAN_SET_WORKING_DIR: bool = true;
 pub const EPIC_MISSING: Cause = Cause::LauncherMissing;
 /// Steam says it in the registry instead.
-pub const STEAM_APP_IN_COMMAND: bool = false;
+pub const READS_COMMANDS: bool = false;
 
 /// The number of the Steam game that is running. Only right while Steam runs.
 pub fn running_steam_app() -> Option<u32> {
@@ -71,12 +73,60 @@ pub fn check_game_file(path: &Path) -> Result<(), Cause> {
     Ok(())
 }
 
+/// Folders that hold many programs, so they never belong to a single game.
+pub fn shared_folders() -> Vec<PathBuf> {
+    [
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "ProgramData",
+        "SystemRoot",
+        "LOCALAPPDATA",
+        "APPDATA",
+    ]
+    .into_iter()
+    .filter_map(|variable| env::var_os(variable).map(PathBuf::from))
+    .collect()
+}
+
+/// Seconds since the start of the computer, without the time it was asleep.
+pub fn awake_seconds() -> Option<i64> {
+    let mut ticks = 0_u64;
+    // SAFETY: the pointer is valid for the whole call.
+    let known = unsafe { QueryUnbiasedInterruptTime(&mut ticks) };
+    // Counted in steps of 100 nanoseconds.
+    (known != 0).then(|| (ticks / 10_000_000).cast_signed())
+}
+
+/// What a file really takes up. Some are compressed or only in the cloud. Asking takes
+/// time, and with small files it makes no difference.
+pub fn size_on_disk(path: &Path, file: &fs::Metadata) -> u64 {
+    const WORTH_ASKING: u64 = 256 * 1024;
+    if file.len() < WORTH_ASKING {
+        return file.len();
+    }
+    let name = wide(path);
+    let mut high = 0_u32;
+    // SAFETY: the name is NUL-terminated, and both live until the call returns.
+    let (low, error) = unsafe {
+        SetLastError(ERROR_SUCCESS);
+        let low = GetCompressedFileSizeW(name.as_ptr(), &mut high);
+        (low, GetLastError())
+    };
+    if low == INVALID_FILE_SIZE && error != ERROR_SUCCESS {
+        return file.len();
+    }
+    (u64::from(high) << 32) | u64::from(low)
+}
+
+/// Every drive has its own letter, so none is hidden inside another one.
+pub fn mounts() -> Vec<PathBuf> {
+    Vec::new()
+}
+
 /// Windows ignores upper and lower case, so the key does too.
 pub fn path_key(path: &Path) -> String {
-    let full = fs::canonicalize(path)
-        .or_else(|_| std::path::absolute(path))
-        .unwrap_or_else(|_| path.to_path_buf());
-    full.to_string_lossy()
+    real_path(path)
+        .to_string_lossy()
         .trim_start_matches(r"\\?\")
         .to_lowercase()
 }

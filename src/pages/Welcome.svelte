@@ -3,21 +3,41 @@
   import AddOptions from "../components/AddOptions.svelte";
   import Icon from "../components/Icon.svelte";
   import Logo from "../components/Logo.svelte";
+  import ProfilePicture from "../components/ProfilePicture.svelte";
   import { APP_NAME } from "../lib/brand";
   import { errors } from "../lib/errors.svelte";
   import { i18n, t } from "../lib/i18n.svelte";
   import { library } from "../lib/library.svelte";
+  import { profile } from "../lib/profile.svelte";
+  import type { PictureChange } from "../lib/types";
 
   let { ondone }: { ondone: () => void } = $props();
 
-  let step = $state<"language" | "game">("language");
+  let step = $state<"language" | "profile" | "game">("language");
+  let name = $state("");
+  let avatar = $state<PictureChange | null>(null);
+  let saving = $state(false);
 
   async function saveLanguage() {
     try {
       await api.setLanguage(i18n.locale);
-      step = "game";
+      step = "profile";
     } catch (error) {
       errors.show(error, () => [{ label: "actions.retry", run: saveLanguage }]);
+    }
+  }
+
+  async function saveProfile(event?: SubmitEvent) {
+    event?.preventDefault();
+    if (saving) return;
+    saving = true;
+    try {
+      await profile.save({ ...$state.snapshot(profile.data), name, avatar, banner: null });
+      step = "game";
+    } catch (error) {
+      errors.show(error, () => [{ label: "actions.retry", run: () => saveProfile() }]);
+    } finally {
+      saving = false;
     }
   }
 
@@ -50,6 +70,28 @@
         {/each}
       </div>
       <button class="button primary large" onclick={saveLanguage}>{t("welcome.continue")}</button>
+    </section>
+  {:else if step === "profile"}
+    <section>
+      <h1>{t("welcome.profile")}</h1>
+      <p class="dim">{t("welcome.profileText")}</p>
+      <form onsubmit={saveProfile}>
+        <input
+          class="field"
+          bind:value={name}
+          maxlength="40"
+          autocomplete="off"
+          placeholder={t("profile.name")}
+          aria-label={t("profile.name")}
+        />
+        <ProfilePicture kind="avatar" stored={null} {name} bind:change={avatar} />
+        <div class="buttons">
+          <button class="button primary large" disabled={saving}>{t("welcome.continue")}</button>
+          <button type="button" class="button large" onclick={() => (step = "game")}>
+            {t("welcome.skip")}
+          </button>
+        </div>
+      </form>
     </section>
   {:else}
     <section>
@@ -111,6 +153,23 @@
   .languages button[aria-pressed="true"] {
     border-color: var(--dl-accent);
     background: var(--dl-surface-raised);
+  }
+
+  form {
+    display: grid;
+    gap: 24px;
+    max-width: 420px;
+    margin-top: 28px;
+  }
+
+  form .field {
+    min-height: 54px;
+    font-size: 19px;
+  }
+
+  .buttons {
+    display: flex;
+    gap: 12px;
   }
 
   .actions {

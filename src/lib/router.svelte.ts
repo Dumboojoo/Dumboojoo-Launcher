@@ -1,5 +1,6 @@
 export type Page =
-  { name: "home" } | { name: "library" } | { name: "settings" } | { name: "game"; id: number };
+  | { name: "home" | "library" | "statistics" | "storage" | "profile" | "settings" }
+  | { name: "game"; id: number };
 
 class Router {
   page = $state<Page>({ name: "home" });

@@ -37,7 +37,7 @@
 
 <section>
   <header>
-    <h2>{t("game.achievements.title")}</h2>
+    <h2>{t("game.achievements.title", { launcher: t(`game.sources.${launcher}`) })}</h2>
     {#if found}
       <p class="count">
         {t("game.achievements.count", { unlocked: found.unlocked, total: found.total })}

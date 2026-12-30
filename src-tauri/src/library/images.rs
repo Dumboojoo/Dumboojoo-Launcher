@@ -22,6 +22,17 @@ use crate::errors::{AppError, AppResult, Cause, ErrorCode};
 pub const MAX_FILE_BYTES: u64 = 50 * 1024 * 1024;
 const MAX_SIDE: u32 = 16_384;
 
+/// The largest size in which a picture is shown.
+#[derive(Debug, Clone, Copy)]
+pub struct Frame(pub u32, pub u32);
+
+impl From<PictureKind> for Frame {
+    fn from(kind: PictureKind) -> Self {
+        let (width, height) = kind.view_size();
+        Self(width, height)
+    }
+}
+
 pub struct ImageStore<'a> {
     folder: &'a Path,
 }
@@ -37,7 +48,7 @@ impl<'a> ImageStore<'a> {
         &self,
         source: Option<&Path>,
         current: Option<&str>,
-        kind: PictureKind,
+        frame: impl Into<Frame>,
     ) -> AppResult<Option<String>> {
         let kept = current.map(str::to_owned);
         let Some(source) = source else {
@@ -47,17 +58,17 @@ impl<'a> ImageStore<'a> {
         if stored.is_some() && stored == fs::read(source).ok() {
             return Ok(kept);
         }
-        self.import(source, kind).map(Some)
+        self.import(source, frame).map(Some)
     }
 
     /// Copies a picture and returns its new name.
-    pub fn import(&self, source: &Path, kind: PictureKind) -> AppResult<String> {
-        self.store(&read(source)?, kind)
+    pub fn import(&self, source: &Path, frame: impl Into<Frame>) -> AppResult<String> {
+        self.store(&read(source)?, frame)
             .map_err(|error| error.path(source))
     }
 
     /// Stores the content of a picture file and returns its new name.
-    pub fn store(&self, bytes: &[u8], kind: PictureKind) -> AppResult<String> {
+    pub fn store(&self, bytes: &[u8], frame: impl Into<Frame>) -> AppResult<String> {
         let io_failed = |error: std::io::Error| AppError::from_io(ErrorCode::ImageImport, &error);
         let decoded = decode(bytes)?;
 
@@ -66,7 +77,7 @@ impl<'a> ImageStore<'a> {
         let name = format!("{id}.{}", extension(decoded.format));
         fs::write(self.folder.join(&name), bytes).map_err(io_failed)?;
 
-        let smaller = smaller_size(&decoded.image, kind.view_size());
+        let smaller = smaller_size(&decoded.image, frame.into());
         if smaller.is_some() || decoded.rotated {
             let view = match smaller {
                 Some((width, height)) => decoded.image.thumbnail_exact(width, height),
@@ -142,7 +153,7 @@ impl<'a> ImageStore<'a> {
 
 /// The size at which the picture still fills the whole frame, or `None` if it is
 /// not larger than that anyway.
-fn smaller_size(image: &DynamicImage, frame: (u32, u32)) -> Option<(u32, u32)> {
+fn smaller_size(image: &DynamicImage, frame: Frame) -> Option<(u32, u32)> {
     let (width, height) = (f64::from(image.width()), f64::from(image.height()));
     let factor = (f64::from(frame.0) / width).max(f64::from(frame.1) / height);
     let scale = |side: f64| (side * factor).round().max(1.0) as u32;
@@ -267,8 +278,8 @@ mod tests {
     #[test]
     fn a_wide_picture_stays_sharp_in_a_cover() {
         let wide = DynamicImage::new_rgb8(1920, 1080);
-        assert_eq!(smaller_size(&wide, (600, 900)), Some((1600, 900)));
-        assert_eq!(smaller_size(&wide, (2560, 1440)), None);
+        assert_eq!(smaller_size(&wide, Frame(600, 900)), Some((1600, 900)));
+        assert_eq!(smaller_size(&wide, Frame(2560, 1440)), None);
     }
 
     #[test]

@@ -1,12 +1,15 @@
 <script lang="ts">
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { onMount } from "svelte";
+  import { artworkUrl } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { APP_NAME } from "../lib/brand";
   import { dialogs } from "../lib/dialogs.svelte";
   import { errors } from "../lib/errors.svelte";
   import { t } from "../lib/i18n.svelte";
+  import { profile } from "../lib/profile.svelte";
   import { router } from "../lib/router.svelte";
+  import Avatar from "./Avatar.svelte";
   import Icon from "./Icon.svelte";
   import Logo from "./Logo.svelte";
 
@@ -16,7 +19,9 @@
   let maximized = $state(false);
   // macOS keeps its own window buttons on the left.
   const nativeButtons = $derived(app.info?.platform === "macos");
-  const inLibrary = $derived(router.page.name === "library" || router.page.name === "game");
+  const current = $derived(router.page.name === "game" ? "library" : router.page.name);
+
+  const PAGES = ["home", "library", "statistics", "storage", "settings"] as const;
 
   const report = (error: unknown) => errors.show(error);
 
@@ -41,25 +46,29 @@
 
   {#if navigation}
     <nav inert={dialogs.open}>
-      <button
-        aria-current={router.page.name === "home" ? "page" : undefined}
-        onclick={() => router.go({ name: "home" })}
-      >
-        {t("nav.home")}
-      </button>
-      <button
-        aria-current={inLibrary ? "page" : undefined}
-        onclick={() => router.go({ name: "library" })}
-      >
-        {t("nav.library")}
-      </button>
-      <button
-        aria-current={router.page.name === "settings" ? "page" : undefined}
-        onclick={() => router.go({ name: "settings" })}
-      >
-        {t("nav.settings")}
-      </button>
+      {#each PAGES as name (name)}
+        <button
+          aria-current={current === name ? "page" : undefined}
+          onclick={() => router.go({ name })}
+        >
+          {t(`nav.${name}`)}
+        </button>
+      {/each}
     </nav>
+    <button
+      class="profile"
+      inert={dialogs.open}
+      title={profile.data.name || t("nav.profile")}
+      aria-label={t("nav.profile")}
+      aria-current={current === "profile" ? "page" : undefined}
+      onclick={() => router.go({ name: "profile" })}
+    >
+      <Avatar
+        url={profile.data.avatar ? artworkUrl(profile.data.avatar) : null}
+        name={profile.data.name}
+        size={28}
+      />
+    </button>
   {/if}
 
   {#if !nativeButtons}
@@ -141,8 +150,22 @@
     outline-offset: -4px;
   }
 
+  .profile {
+    margin: 0 14px 0 auto;
+    border-radius: 50%;
+  }
+
+  .profile[aria-current] {
+    box-shadow:
+      0 0 0 2px var(--dl-bg),
+      0 0 0 4px var(--dl-accent);
+  }
+
   .window {
     display: flex;
+  }
+
+  .brand + .window {
     margin-left: auto;
   }
 

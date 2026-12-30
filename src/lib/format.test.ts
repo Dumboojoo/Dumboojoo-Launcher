@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatDay, formatPercent, formatPlaytime, hoursText, parseHours } from "./format";
+import {
+  formatDay,
+  formatPercent,
+  formatPlaytime,
+  hoursText,
+  parseHours,
+  formatBytes,
+} from "./format";
 import { placeholderLook } from "./placeholder";
 
 describe("formatDay", () => {
@@ -42,7 +49,7 @@ describe("typed hours", () => {
   });
 
   it("refuse everything else", () => {
-    for (const text of ["-1", "1.2.3", "ten", "1e9", "999999", ".", "Infinity"]) {
+    for (const text of ["-1", "1.2.3", "ten", "1e9", "999999", ".", "Infinity", "1,000", "1.000"]) {
       expect(parseHours(text), text).toBeUndefined();
     }
   });
@@ -58,5 +65,18 @@ describe("formatPercent", () => {
   it("is exact only for rare things", () => {
     expect(formatPercent(44.7, "en")).toBe("45%");
     expect(formatPercent(1.25, "en")).toBe("1.3%");
+  });
+});
+
+describe("formatBytes", () => {
+  // The space in front of the unit must not break.
+  const show = (...args: Parameters<typeof formatBytes>) =>
+    formatBytes(...args).replace(/\s/g, " ");
+
+  it("counts like the file manager of the system", () => {
+    expect(show(13_314_398_618, "de", true)).toBe("12,4 GB");
+    expect(show(13_314_398_618, "en", false)).toBe("13.3 GB");
+    expect(show(0, "en", true)).toBe("0 byte");
+    expect(show(999_600_000, "en", false)).toBe("1 GB");
   });
 });

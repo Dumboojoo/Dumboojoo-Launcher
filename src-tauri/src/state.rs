@@ -22,6 +22,8 @@ pub struct AppState {
     pub key: KeyStore,
     /// Only one search for missing pictures runs at a time.
     pub artwork_search: Mutex<()>,
+    /// Only one search for the sizes of all games runs at a time.
+    pub measuring: Mutex<()>,
     connection: Mutex<Option<Connection>>,
 }
 
@@ -35,6 +37,7 @@ impl AppState {
             picks: Picks::default(),
             key: KeyStore::default(),
             artwork_search: Mutex::new(()),
+            measuring: Mutex::new(()),
             connection: Mutex::new(None),
         }
     }

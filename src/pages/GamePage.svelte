@@ -4,17 +4,20 @@
   import CollectionsDialog from "../components/CollectionsDialog.svelte";
   import ConfirmDialog from "../components/ConfirmDialog.svelte";
   import Cover from "../components/Cover.svelte";
+  import GameGoals from "../components/GameGoals.svelte";
   import GameTitle from "../components/GameTitle.svelte";
   import Icon from "../components/Icon.svelte";
   import PlayButton from "../components/PlayButton.svelte";
   import { api } from "../lib/api";
+  import { app } from "../lib/app.svelte";
   import { errors } from "../lib/errors.svelte";
-  import { formatDate, formatDay, formatPlaytime } from "../lib/format";
+  import { formatBytes, formatDate, formatDay, formatPlaytime } from "../lib/format";
   import { i18n, t } from "../lib/i18n.svelte";
   import { importer } from "../lib/importer.svelte";
   import { library } from "../lib/library.svelte";
   import { playing } from "../lib/playing.svelte";
   import { router } from "../lib/router.svelte";
+  import { sizes } from "../lib/sizes.svelte";
   import type { Game } from "../lib/types";
 
   let { game }: { game: Game } = $props();
@@ -36,6 +39,12 @@
       ? t("game.playtimeWithPrevious", { time: formatPlaytime(previous, i18n.locale) })
       : t("game.playtimeMeasured");
   });
+
+  const size = $derived(
+    game.sizeBytes === null
+      ? undefined
+      : formatBytes(game.sizeBytes, i18n.locale, app.info?.platform === "windows"),
+  );
 
   async function stopMeasuring() {
     try {
@@ -165,12 +174,35 @@
       <div class="panel wide"><Achievements {game} {launcher} /></div>
     {/if}
 
+    <div class="panel wide"><GameGoals {game} /></div>
+
     <section class="panel wide info">
       <h2>{t("game.info")}</h2>
       <dl class="selectable">
         <div>
           <dt>{t("game.added")}</dt>
           <dd>{formatDate(game.addedAt, i18n.locale)}</dd>
+        </div>
+        <div>
+          <dt>{t("game.storage")}</dt>
+          <dd>
+            {#if sizes.measuring.includes(game.id)}
+              {t("game.storageMeasuring")}
+            {:else if size}
+              {game.sizePartial ? t("storage.atLeast", { size }) : size}
+              {#if game.source === "manual" && !game.missing}
+                <button class="link" onclick={() => (sizes.asking = game)}>
+                  {t("storage.folderChange")}
+                </button>
+              {/if}
+            {:else if game.missing}
+              {t("storage.unknown")}
+            {:else}
+              <button class="link" onclick={() => sizes.measure(game)}>
+                {t("storage.measure")}
+              </button>
+            {/if}
+          </dd>
         </div>
         {#if game.installDir}
           <div>

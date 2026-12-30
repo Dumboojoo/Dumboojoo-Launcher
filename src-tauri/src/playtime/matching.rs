@@ -40,29 +40,48 @@ impl Process {
 
 /// Programs that games open but that go on without them.
 const NOT_GAMES: &[&str] = &[
+    "battle.net",
     "brave",
     "chrome",
     "chromium",
     "cmd",
     "conhost",
     "discord",
+    "eabackgroundservice",
+    "eadesktop",
+    "ealauncher",
+    "ealocalhostsvc",
     "epicgameslauncher",
     "explorer",
     "firefox",
+    "galaxyclient",
     "iexplore",
     "msedge",
     "msedgewebview2",
     "opera",
+    "origin",
+    "originwebhelperservice",
+    "rockstarservice",
     "rundll32",
     "safari",
+    "socialclubhelper",
     "steam",
     "steam_osx",
     "steamservice",
     "steamwebhelper",
+    "ubisoftconnect",
+    "ubisoftgamelauncher",
+    "ubisoftgamelauncher64",
+    "upc",
+    "uplay",
+    "uplaywebcore",
     "vivaldi",
     "werfault",
     "xdg-open",
 ];
+
+/// Launchers whose programs have names that games use too, such as "Launcher".
+const NOT_GAME_FOLDERS: &[&str] = &[r"\rockstar games\launcher\", r"\battle.net\"];
 
 /// Helpers in the folder of a game that can stay open after it.
 const HELPERS: &[&str] = &[
@@ -82,6 +101,10 @@ pub struct Target {
     folders: Vec<String>,
     /// Keys of the file the user chose.
     files: Vec<String>,
+    /// On macOS a game is a folder. These are the keys of its programs.
+    apps: Vec<String>,
+    /// How macOS names the copy of a downloaded app that was never moved.
+    app_copy: Option<String>,
     /// Its name, for programs whose path cannot be read.
     file_name: Option<String>,
     steam_app: Option<String>,
@@ -100,6 +123,8 @@ impl Target {
     ) -> Self {
         let mut folders = Vec::new();
         let mut files = Vec::new();
+        let mut apps = Vec::new();
+        let mut app_copy = None;
         if let Some(folder) = install_dir.filter(|folder| is_own_folder(folder)) {
             folders.extend(keys(folder));
         }
@@ -107,6 +132,10 @@ impl Target {
             // On macOS a game is a folder that looks like a file.
             if file.is_dir() {
                 folders.extend(keys(file));
+                apps.extend(folders_in(file));
+                app_copy = file
+                    .file_name()
+                    .map(|name| format!("/d/{}/", name.to_string_lossy()));
             } else {
                 files.extend(keys(file));
             }
@@ -114,6 +143,8 @@ impl Target {
         Self {
             folders,
             files,
+            apps,
+            app_copy,
             file_name: exec_path
                 .and_then(Path::file_name)
                 .map(|name| name.to_string_lossy().to_lowercase()),
@@ -142,9 +173,11 @@ impl Target {
             })
             .collect();
         let files = std::mem::take(&mut self.files);
+        let apps = std::mem::take(&mut self.apps);
         let steam_app = self.steam_app.take();
         let running = self.is_running(processes);
         self.files = files;
+        self.apps = apps;
         self.steam_app = steam_app;
         self.since = since;
         running
@@ -218,18 +251,58 @@ impl Target {
         if self.files.contains(&file) {
             return true;
         }
-        process.started_at >= self.since
-            && is_game(process)
-            && self.folders.iter().any(|folder| {
-                file.strip_prefix(folder.as_str())
-                    .is_some_and(|rest| rest.starts_with(['/', '\\']))
+        if !is_game(process) {
+            return false;
+        }
+        if self.apps.iter().any(|app| is_inside(&file, app)) {
+            return true;
+        }
+        let is_copy = || {
+            self.app_copy.as_ref().is_some_and(|copy| {
+                file.split_once("/AppTranslocation/")
+                    .is_some_and(|(_, rest)| rest.contains(copy.as_str()))
             })
+        };
+        process.started_at >= self.since
+            && (self.folders.iter().any(|folder| is_inside(&file, folder)) || is_copy())
     }
 }
 
 fn is_game(process: &Process) -> bool {
     let name = process.short_name();
-    !NOT_GAMES.contains(&name.as_str()) && !HELPERS.iter().any(|helper| name.contains(helper))
+    let in_launcher = || {
+        process.file.as_ref().is_some_and(|file| {
+            let file = file.to_string_lossy().to_lowercase();
+            NOT_GAME_FOLDERS.iter().any(|folder| file.contains(folder))
+        })
+    };
+    !NOT_GAMES.contains(&name.as_str())
+        && !HELPERS.iter().any(|helper| name.contains(helper))
+        && !in_launcher()
+}
+
+/// Works on keys. A folder is not inside itself.
+fn is_inside(file: &str, folder: &str) -> bool {
+    file.strip_prefix(folder)
+        .is_some_and(|rest| rest.starts_with(['/', '\\']))
+}
+
+/// Whether one of these files lies in the folder.
+pub fn holds_any<'a>(folder: &Path, mut files: impl Iterator<Item = &'a Path>) -> bool {
+    let folders = keys(folder);
+    files.any(|file| {
+        let files = keys(file);
+        files
+            .iter()
+            .any(|file| folders.iter().any(|folder| is_inside(file, folder)))
+    })
+}
+
+fn folders_in(app: &Path) -> Vec<String> {
+    keys(app)
+        .into_iter()
+        .map(|app| quick_key(Path::new(&format!("{app}/Contents/MacOS"))))
+        .collect()
 }
 
 /// With and without links resolved, because systems differ in what they report.
@@ -348,6 +421,59 @@ mod tests {
             process(10, 7, 110, "UnityCrashHandler64.exe"),
             process(11, 1, 110, "vc_redist.x64.exe"),
         ]));
+    }
+
+    #[test]
+    fn other_launchers_do_not_keep_a_game_running() {
+        let mut game = target();
+        assert!(game.is_running(&[process(7, 1, 101, "start.exe")]));
+        let launcher = |id: u32, file: &str| Process {
+            file: Some(file.into()),
+            ..elsewhere(id, 7, 110, file.rsplit('\\').next().unwrap())
+        };
+        assert!(!game.is_running(&[
+            elsewhere(9, 7, 110, "upc.exe"),
+            elsewhere(10, 7, 110, "EADesktop.exe"),
+            launcher(11, r"C:\Program Files\Rockstar Games\Launcher\Launcher.exe"),
+            launcher(12, r"C:\ProgramData\Battle.net\Agent\Agent.exe"),
+        ]));
+        // Many games have a program with that name themselves.
+        assert!(target().is_running(&[process(13, 1, 110, "Launcher.exe")]));
+    }
+
+    #[test]
+    fn an_app_of_macos_counts_even_if_it_was_already_running() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("Tiny Farm.app");
+        std::fs::create_dir(&app).unwrap();
+        let program = |file: &Path, started_at: i64| Process {
+            file: Some(file.into()),
+            ..process(50, 1, started_at, "Tiny Farm")
+        };
+        let target = || Target::new(Some(&app), Some(&app), None).started(100, None);
+        let real = PathBuf::from(format!("{}/Contents/MacOS/Tiny Farm", app.display()));
+        assert!(target().is_running(&[program(&real, 20)]));
+        assert!(!target().resume(100, "", &[program(&real, 130)]));
+        let helper = app.join("Contents").join("Helpers").join("tool");
+        assert!(!target().is_running(&[program(&helper, 20)]));
+        let copy = |name: &str| {
+            PathBuf::from(format!(
+                "/private/var/folders/x/AppTranslocation/1A/d/{name}/Contents/MacOS/x"
+            ))
+        };
+        // Windows keys have other separators, and there are no such copies.
+        if cfg!(unix) {
+            assert!(target().is_running(&[program(&copy("Tiny Farm.app"), 130)]));
+            assert!(!target().is_running(&[program(&copy("Other.app"), 130)]));
+        }
+    }
+
+    #[test]
+    fn notices_other_games_in_the_same_folder() {
+        let game = Path::new(GAME);
+        let holds = |file: &Path| holds_any(game, std::iter::once(file));
+        assert!(holds(&game.join("bin").join("other.exe")));
+        assert!(!holds(&game.with_file_name("Tiny Farm 2").join("a.exe")));
     }
 
     #[test]

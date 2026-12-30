@@ -1,11 +1,11 @@
 //! Pictures of games: choosing, suggestions from SteamGridDB, and colours.
 
-use std::{path::PathBuf, sync::PoisonError, thread, time::Duration};
+use std::{iter, path::PathBuf, sync::TryLockError, thread, time::Duration};
 
 use serde::Serialize;
-use tauri::ipc::Channel;
+use tauri::{AppHandle, ipc::Channel};
 
-use super::{AppStateRef, guarded, open_page};
+use super::{AppStateRef, guarded, in_background, open_page};
 use crate::{
     artwork::{
         import_online,
@@ -26,6 +26,8 @@ use crate::{
 const PAUSE: Duration = Duration::from_millis(250);
 /// If the best picture is broken, the next ones are tried.
 const ATTEMPTS: usize = 3;
+/// After so many games in a row with problems, the service itself has one.
+const MAX_TROUBLES: usize = 5;
 
 /// The user's own pictures and those from a source or from the web.
 #[derive(Debug, Clone, Default)]
@@ -167,87 +169,101 @@ fn client(state: &AppState) -> AppResult<Option<Client>> {
 
 /// Looks for the pictures a game does not have yet, once per game. Every finished
 /// game is sent to the interface at once.
-#[tauri::command(async)]
-pub fn load_missing_pictures(state: AppStateRef, on_game: Channel<Game>) -> AppResult<usize> {
-    guarded(|| {
-        // A second search waits and then only finds what is left.
-        let _turn = state
-            .artwork_search
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+#[tauri::command]
+pub async fn load_missing_pictures(app: AppHandle, on_game: Channel<Game>) -> AppResult<usize> {
+    in_background(app, move |state| {
+        // The interface asks again when the running search is done.
+        let _turn = match state.artwork_search.try_lock() {
+            Ok(turn) => turn,
+            Err(TryLockError::Poisoned(turn)) => turn.into_inner(),
+            Err(TryLockError::WouldBlock) => return Ok(0),
+        };
         let mut improved = 0;
-        for game in state.with_db(|db| Library::new(db).games())? {
-            // Asked every time, because the user can switch it off meanwhile.
-            let Some(client) = client(&state)? else {
-                break;
+        let mut troubles = 0;
+        for listed in state.with_db(|db| Library::new(db).games())? {
+            // The whole search can take minutes, so every game is read again. It can
+            // have been removed or renamed.
+            let Ok(game) = state.with_db(|db| Library::new(db).game(listed.id)) else {
+                continue;
             };
             let missing = |kind: &PictureKind| game.picture(*kind).is_none();
             if game.artwork_searched || !PictureKind::ALL.iter().any(missing) {
                 continue;
             }
-            let (found, result) = search(&state, &client, &game);
-            if let Err(error) = result {
-                delete_pictures(&state, found.iter());
-                return Err(error);
-            }
-            let saved = keep_found(&state, game.id, &found);
-            // The game can have been removed in the meantime.
-            let Ok(saved) = saved else {
-                delete_pictures(&state, found.iter());
-                continue;
-            };
-            if found.iter().next().is_some() {
+            let mut found = None;
+            let result = search(state, &game, &mut found);
+            if let Some(game) = found {
                 improved += 1;
-                let _ = on_game.send(saved);
+                let _ = on_game.send(game);
+            }
+            match result {
+                Ok(true) => {
+                    troubles = 0;
+                    state.with_db(|db| Library::new(db).finish_artwork_search(&game))?;
+                }
+                Ok(false) => break,
+                // This game gets another chance next time, and must not stop the others.
+                Err(error) if error.cause == Cause::ServiceProblem && troubles < MAX_TROUBLES => {
+                    error.log();
+                    troubles += 1;
+                }
+                Err(error) => return Err(error),
             }
             thread::sleep(PAUSE);
         }
         Ok(improved)
     })
+    .await
 }
 
-/// Also returns what was already downloaded when something went wrong.
-fn search(state: &AppState, client: &Client, game: &Game) -> (Pictures, AppResult<()>) {
-    let mut found = Pictures::default();
-    let result = client.find_certain(game).and_then(|certain| {
-        let Some(certain) = certain else {
-            return Ok(());
-        };
-        for kind in PictureKind::ALL {
-            if game.picture(kind).is_some() {
-                continue;
-            }
-            let pictures = client.pictures(certain.id, kind)?;
-            for picture in pictures.iter().take(ATTEMPTS) {
-                match import_online(&state.images(), picture, kind) {
-                    Ok(name) => {
-                        found.set(kind, Some(name));
-                        break;
-                    }
-                    Err(error) if error.cause == Cause::Offline => return Err(error),
-                    Err(error) => error.log(),
+/// Stores every picture as soon as it is there, so nothing is lost when the launcher
+/// is closed. `found` is the game with its new pictures. Returns whether to go on:
+/// the user can switch the search off at any time.
+fn search(state: &AppState, game: &Game, found: &mut Option<Game>) -> AppResult<bool> {
+    let Some(service) = client(state)? else {
+        return Ok(false);
+    };
+    let Some(certain) = service.find_certain(game)? else {
+        return Ok(true);
+    };
+    let mut trouble = None;
+    for kind in PictureKind::ALL {
+        if game.picture(kind).is_some() {
+            continue;
+        }
+        if client(state)?.is_none() {
+            return Ok(false);
+        }
+        for picture in service.pictures(certain.id, kind)?.iter().take(ATTEMPTS) {
+            let name = match import_online(&state.images(), picture, kind) {
+                Ok(name) => name,
+                // Only this one picture is broken.
+                Err(error)
+                    if matches!(error.cause, Cause::ImageUnreadable | Cause::ImageTooLarge) =>
+                {
+                    error.log();
+                    continue;
                 }
+                // The others can still work.
+                Err(error) if error.cause == Cause::ServiceProblem => {
+                    trouble = Some(error);
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
+            let filled = state.with_db(|db| Library::new(db).fill_picture(game, kind, &name));
+            match filled {
+                Ok(Some(game)) => *found = Some(game),
+                // The user was faster, or the game is gone.
+                _ => delete_pictures(state, iter::once(&name)),
             }
+            break;
         }
-        Ok(())
-    });
-    (found, result)
-}
-
-/// Fills only gaps: the user may have chosen a picture during the search.
-fn keep_found(state: &AppState, id: i64, found: &Pictures) -> AppResult<Game> {
-    let saved = state.with_db(|db| {
-        let library = Library::new(db);
-        let mut source = library.game(id)?.source_pictures;
-        for kind in PictureKind::ALL {
-            if source.get(kind).is_none() {
-                source.set(kind, found.get(kind).cloned());
-            }
-        }
-        library.finish_artwork_search(id, &source)
-    })?;
-    delete_unused(state, found, &saved.source_pictures);
-    Ok(saved)
+    }
+    if let Some(error) = trouble {
+        return Err(error);
+    }
+    Ok(true)
 }
 
 #[tauri::command(async)]
