@@ -190,7 +190,9 @@
     "suggestion": "Suggestion {number}",
     "previousPlaytime": "Previous playtime in hours",
     "previousPlaytimeText": "Time you played before using {app}. It is added to the total.",
-    "previousPlaytimeInvalid": "Enter a number, for example 12.5."
+    "previousPlaytimeInvalid": "Enter a number, for example 12.5.",
+    "pixels": "{width} × {height} pixels",
+    "sizeHint": "Each field shows which format fits best. Larger works too. For the logo, a PNG with a transparent background is ideal."
   },
   "import": {
     "account": "Which Steam account should be used?",
@@ -260,6 +262,27 @@
     "artworkLoaded": {
       "one": "Pictures were loaded for {count} game.",
       "other": "Pictures were loaded for {count} games."
+    },
+    "controller": "Controller",
+    "controllerText": "A large full-screen view for Xbox, PlayStation and other controllers. You can also open it with the Menu or Options button. While a game is running, {app} does not react to the controller.",
+    "quick": {
+      "title": "Quick start",
+      "text": "Opens a small search field from any program: type a game, press Enter, play. {app} has to be open for this.",
+      "change": "Change",
+      "choose": "Choose keys",
+      "off": "Turn off",
+      "none": "No shortcut",
+      "other": "Choose other keys",
+      "press": "Press the keys now, for example {example}",
+      "unusable": "That does not work. Use at least one of these keys: {keys}. Add a letter, a number or an F key.",
+      "taken": "This shortcut does not work right now, probably because another program already uses it. Choose other keys.",
+      "siri": "If Siri opens instead, choose other keys here.",
+      "unsupported": "On this system only the desktop itself can set shortcuts. In the system settings, create your own shortcut for this command:",
+      "open": "Open quick start",
+      "keep": "Keep running in the notification area after closing",
+      "keepMac": "Keep running in the menu bar after closing",
+      "keepText": "This way the quick start works without an open window. To quit {app} completely, use the symbol.",
+      "noTray": "This desktop does not show symbols for running programs. So the window has to stay open for the quick start."
     }
   },
   "errors": {
@@ -299,7 +322,9 @@
       "GOAL_NAME_EMPTY": "The goal needs a name.",
       "SIZE_MEASURE": "The size of {game} could not be worked out: {path}",
       "SIZE_FOLDER": "This folder cannot be measured: {path}",
-      "LAUNCHER_OPEN": "{launcher} could not be opened."
+      "LAUNCHER_OPEN": "{launcher} could not be opened.",
+      "SHORTCUT_SET": "The shortcut could not be set up.",
+      "TRAY_SHOW": "The symbol for {app} could not be shown."
     },
     "causes": {
       "arguments_invalid": "A quotation mark is missing in the launch options.",
@@ -330,7 +355,9 @@
       "key_missing": "No API key is saved.",
       "key_rejected": "The API key is not valid.",
       "folder_too_broad": "This folder holds more than one game.",
-      "folder_without_game": "The game file is not in this folder."
+      "folder_without_game": "The game file is not in this folder.",
+      "shortcut_taken": "Another program already uses these keys.",
+      "shortcut_invalid": "These keys cannot be used as a shortcut."
     },
     "hints": {
       "COLLECTION_DUPLICATE": "Choose another name.",
@@ -369,7 +396,9 @@
       "key_rejected": "Copy the complete key from the SteamGridDB website again.",
       "GOAL_NAME_EMPTY": "Enter a name.",
       "folder_too_broad": "Choose the folder that only holds this game.",
-      "folder_without_game": "Choose the folder that holds the game file."
+      "folder_without_game": "Choose the folder that holds the game file.",
+      "shortcut_taken": "Choose other keys, or change them in the other program.",
+      "shortcut_invalid": "Use a special key like Alt together with a letter, a number or an F key."
     }
   },
   "dice": {
@@ -582,5 +611,41 @@
     "showcaseEmpty": "Display goals here that you are proud of.",
     "showcaseNone": "You have not reached any goals yet.",
     "chosen": "{count} of {max} chosen"
+  },
+  "keys": {
+    "control": "Ctrl",
+    "shift": "Shift",
+    "space": "Space",
+    "pageUp": "Page ↑",
+    "pageDown": "Page ↓"
+  },
+  "tray": {
+    "open": "Open {app}",
+    "quick": "Quick start",
+    "quit": "Quit {app}"
+  },
+  "quick": {
+    "search": "Which game?"
+  },
+  "big": {
+    "open": "Open controller mode",
+    "leave": "Leave controller mode",
+    "quit": "Quit {app}",
+    "menu": "Menu",
+    "continue": "Continue",
+    "achievements": "Achievements",
+    "empty": "First add some games with mouse and keyboard.",
+    "missing": "The files of this game were not found. Leave controller mode to fix this.",
+    "paused": "Right now the controller only controls your game. Once it ends, you can go on here.",
+    "needsMouse": "You need mouse and keyboard for this. Leave controller mode first.",
+    "connected": "Controller connected. {button} opens controller mode.",
+    "menuButton": {
+      "xbox": "The Menu button",
+      "playstation": "The Options button",
+      "other": "The Start button"
+    },
+    "hints": {
+      "select": "Select"
+    }
   }
 }

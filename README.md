@@ -13,6 +13,7 @@ All your games in one library, on macOS, Windows and Linux. No account, no telem
 ![Library](docs/screenshots/library.png)
 ![Home page](docs/screenshots/home.png)
 ![Statistics](docs/screenshots/statistics.png)
+![Controller mode](docs/screenshots/controller.png)
 
 The games in the pictures are made up.
 
@@ -24,7 +25,7 @@ The games in the pictures are made up.
 - Name suggestion from the game's folder, which you can change
 - Playtime: measured for single games and Epic games, taken from Steam for Steam games. You can enter earlier hours for single games
 - Steam achievements, read from local files, with date and rarity
-- Your own cover, background, logo and icon, by choosing a file or by drag and drop
+- Your own cover, background, logo and icon, by choosing a file or by drag and drop. Every field tells which size fits best
 - Optional: missing pictures and suggestions from [SteamGridDB](https://www.steamgriddb.com), with your own free API key
 - The interface takes on the colors of the selected game's cover, which you can switch off
 - Launch options, working folder (Windows and Linux), start as administrator (Windows)
@@ -35,20 +36,29 @@ The games in the pictures are made up.
 - A local profile with picture, banner, favorite games and a showcase for your goals
 - "What should I play?": the dice pick an installed game for you, and never start it on their own
 - Storage overview: free space per drive, the size of every game, and large games you have not played for a long time
+- Controller mode: a full screen view for Xbox, PlayStation and other controllers. It ignores the controller while a game is running
+- Quick start: a keyboard shortcut opens a small search field from any program. Type a game, press Enter, play
+- Keeps running in the tray or menu bar if you want
 - Clear error messages that say what happened and what you can do
 - English and German, switchable at any time
 
 ## Planned
 
-Controller mode, quick start, mods, backup and automatic updates.
+Mods, backup and automatic updates.
 
 ## Installation
 
 There is no download yet. The first release will appear under [Releases](https://github.com/Dumboojoo/Dumboojoo-Launcher/releases). It will need macOS 13.3, Windows 10 or a current Linux distribution, or newer.
 
+## Quick start and controllers on Linux
+
+- **Wayland** does not let programs listen for keyboard shortcuts themselves. Create a shortcut in the settings of your desktop that runs `dumboojoo-launcher --quick`. With the AppImage, use its path instead of the name.
+- **GNOME** only shows tray icons with an extension such as AppIndicator. Without it, the launcher does not offer to keep running in the tray.
+- **Controllers** need permission to be read. If yours is not found, install the `udev` rules for game controllers from your distribution, for example the package `steam-devices`.
+
 ## Build it yourself
 
-You need [Node.js](https://nodejs.org) 22.13 or newer, [Rust](https://rustup.rs) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system.
+You need [Node.js](https://nodejs.org) 22.13 or newer, [Rust](https://rustup.rs) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. On Linux you also need `libudev-dev`.
 
 ```sh
 git clone https://github.com/Dumboojoo/Dumboojoo-Launcher.git

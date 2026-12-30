@@ -2,9 +2,11 @@
   import Icon from "../components/Icon.svelte";
   import Logo from "../components/Logo.svelte";
   import OnlineArtwork from "../components/OnlineArtwork.svelte";
+  import QuickStart from "../components/QuickStart.svelte";
   import Toggle from "../components/Toggle.svelte";
   import { api } from "../lib/api";
   import { app } from "../lib/app.svelte";
+  import { big } from "../lib/big.svelte";
   import { APP_NAME } from "../lib/brand";
   import { errors } from "../lib/errors.svelte";
   import { i18n, t } from "../lib/i18n.svelte";
@@ -65,6 +67,23 @@
       checked={theme.enabled}
       onchange={setCoverColors}
     />
+  </section>
+
+  <section>
+    <h2>{t("settings.quick.title")}</h2>
+    <QuickStart />
+  </section>
+
+  <section>
+    <h2>{t("settings.controller")}</h2>
+    <div>
+      <p>{t("settings.controllerText")}</p>
+      <div class="buttons">
+        <button class="button" onclick={() => big.enter()}>
+          <Icon name="gamepad" />{t("big.open")}
+        </button>
+      </div>
+    </div>
   </section>
 
   <section>

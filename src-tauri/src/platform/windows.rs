@@ -38,11 +38,21 @@ pub const NAME: &str = "windows";
 pub const GAME_FILE_EXTENSIONS: &[&str] = &["exe"];
 pub const CAN_RUN_AS_ADMIN: bool = true;
 pub const CAN_SET_WORKING_DIR: bool = true;
+pub const QUICK_SHORTCUT: &str = "Control+Shift+Space";
+pub const TRAY_CLICK_OPENS: bool = true;
 pub const EPIC_MISSING: Cause = Cause::LauncherMissing;
 /// Steam says it in the registry instead.
 pub const READS_COMMANDS: bool = false;
 
 /// The number of the Steam game that is running. Only right while Steam runs.
+pub fn has_global_shortcuts() -> bool {
+    true
+}
+
+pub fn has_tray() -> bool {
+    true
+}
+
 pub fn running_steam_app() -> Option<u32> {
     let (key, value) = (wide(r"Software\Valve\Steam"), wide("RunningAppID"));
     let mut app = 0_u32;

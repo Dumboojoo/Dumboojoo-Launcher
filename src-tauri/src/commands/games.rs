@@ -176,22 +176,22 @@ pub fn launch_game(state: AppStateRef, id: i64) -> AppResult<Game> {
             let _ = state.with_db(|db| Library::new(db).set_missing(id, missing));
         })?;
         let started_at = now();
-        let process = match plan {
+        state.controllers.game_starts();
+        let started = match plan {
             LaunchPlan::Program(program) => platform::start(&program).map_err(|error| {
                 AppError::new(ErrorCode::GameLaunch, error.cause)
                     .with("game", &game.name)
                     .path(&program.file)
                     .details(error.details)
-            })?,
-            LaunchPlan::Link(link) => {
-                platform::open_link(&link).map(|()| None).map_err(|error| {
-                    AppError::new(ErrorCode::GameLaunchLink, error.cause)
-                        .with("game", &game.name)
-                        .with("launcher", game.source.launcher())
-                        .details(error.details)
-                })?
-            }
+            }),
+            LaunchPlan::Link(link) => platform::open_link(&link).map(|()| None).map_err(|error| {
+                AppError::new(ErrorCode::GameLaunchLink, error.cause)
+                    .with("game", &game.name)
+                    .with("launcher", game.source.launcher())
+                    .details(error.details)
+            }),
         };
+        let process = started.inspect_err(|_| state.controllers.start_failed())?;
         let games = state.with_db(|db| Library::new(db).games())?;
         state.tracker.expect(&game, &games, started_at, process);
         state.with_db(|db| Library::new(db).mark_played(id))

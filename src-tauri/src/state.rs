@@ -1,16 +1,19 @@
 use std::{
     path::PathBuf,
-    sync::{Mutex, PoisonError},
+    sync::{Mutex, PoisonError, atomic::AtomicBool},
 };
 
 use rusqlite::Connection;
 
 use crate::{
     artwork::{Picks, key::KeyStore},
+    controller::Controllers,
     db,
     errors::AppResult,
     library::images::ImageStore,
     playtime::Tracker,
+    shortcut::QuickShortcut,
+    tray::Tray,
 };
 
 pub struct AppState {
@@ -20,6 +23,13 @@ pub struct AppState {
     pub tracker: Tracker,
     pub picks: Picks,
     pub key: KeyStore,
+    pub controllers: Controllers,
+    /// The full-screen mode for controllers is open.
+    pub big_screen: AtomicBool,
+    /// The window was closed and the app goes on in the background.
+    pub closed: AtomicBool,
+    pub shortcut: QuickShortcut,
+    pub tray: Tray,
     /// Only one search for missing pictures runs at a time.
     pub artwork_search: Mutex<()>,
     /// Only one search for the sizes of all games runs at a time.
@@ -36,6 +46,11 @@ impl AppState {
             tracker: Tracker::default(),
             picks: Picks::default(),
             key: KeyStore::default(),
+            controllers: Controllers::default(),
+            big_screen: AtomicBool::new(false),
+            closed: AtomicBool::new(false),
+            shortcut: QuickShortcut::default(),
+            tray: Tray::default(),
             artwork_search: Mutex::new(()),
             measuring: Mutex::new(()),
             connection: Mutex::new(None),

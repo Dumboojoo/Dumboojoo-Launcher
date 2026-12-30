@@ -66,6 +66,15 @@
     "allow-open-log-file",
     "allow-open-data-folder",
     "allow-open-repository",
+    "allow-controller",
+    "allow-controller-input",
+    "allow-set-big-screen",
+    "allow-quit",
+    "allow-open-quick-start",
+    "allow-quick-shortcut",
+    "allow-set-quick-shortcut",
+    "allow-set-keep-running",
+    "allow-set-tray-labels",
     "allow-report-frontend-error"
   ]
 }

@@ -1,6 +1,8 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { mount } from "svelte";
 import App from "./App.svelte";
 import { errors } from "./lib/errors.svelte";
+import Quick from "./quick/Quick.svelte";
 import "./styles/base.css";
 
 // Nothing may fail silently, not even a bug in the interface itself.
@@ -18,4 +20,4 @@ window.addEventListener("contextmenu", (event) => {
 });
 
 const target = document.getElementById("app");
-if (target) mount(App, { target });
+if (target) mount(getCurrentWindow().label === "quick" ? Quick : App, { target });

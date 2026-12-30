@@ -190,7 +190,9 @@
     "suggestion": "Vorschlag {number}",
     "previousPlaytime": "Bisherige Spielzeit in Stunden",
     "previousPlaytimeText": "Zeit, die du schon vor {app} gespielt hast. Sie wird dazugezählt.",
-    "previousPlaytimeInvalid": "Gib eine Zahl ein, zum Beispiel 12,5."
+    "previousPlaytimeInvalid": "Gib eine Zahl ein, zum Beispiel 12,5.",
+    "pixels": "{width} × {height} Pixel",
+    "sizeHint": "Bei jedem Feld steht, welches Format am besten passt. Größer geht auch. Beim Logo ist ein PNG mit durchsichtigem Hintergrund ideal."
   },
   "import": {
     "account": "Welcher Steam-Account soll benutzt werden?",
@@ -260,6 +262,27 @@
     "artworkLoaded": {
       "one": "Für {count} Spiel wurden Bilder geladen.",
       "other": "Für {count} Spiele wurden Bilder geladen."
+    },
+    "controller": "Controller",
+    "controllerText": "Große Ansicht im Vollbild für Xbox-, PlayStation- und andere Controller. Du kannst sie auch mit der Menü- oder Options-Taste öffnen. Während ein Spiel läuft, reagiert {app} nicht auf den Controller.",
+    "quick": {
+      "title": "Schnellstart",
+      "text": "Öffnet aus jedem Programm ein kleines Suchfeld: Spiel tippen, Enter, läuft. Dafür muss {app} geöffnet sein.",
+      "change": "Ändern",
+      "choose": "Tasten wählen",
+      "off": "Ausschalten",
+      "none": "Kein Tastenkürzel",
+      "other": "Andere Tasten wählen",
+      "press": "Drück jetzt die Tasten, zum Beispiel {example}",
+      "unusable": "Das geht nicht. Nimm mindestens eine dieser Tasten: {keys}. Dazu einen Buchstaben, eine Zahl oder eine F-Taste.",
+      "taken": "Dieses Tastenkürzel funktioniert gerade nicht, wahrscheinlich benutzt es schon ein anderes Programm. Wähle andere Tasten.",
+      "siri": "Öffnet sich stattdessen Siri, wähle hier andere Tasten.",
+      "unsupported": "Auf diesem System darf nur der Desktop selbst Tastenkürzel festlegen. Lege in den Systemeinstellungen ein eigenes Tastenkürzel für diesen Befehl an:",
+      "open": "Schnellstart öffnen",
+      "keep": "Nach dem Schließen im Infobereich weiterlaufen",
+      "keepMac": "Nach dem Schließen in der Menüleiste weiterlaufen",
+      "keepText": "So geht der Schnellstart auch ohne offenes Fenster. Ganz beenden kannst du {app} über das Symbol.",
+      "noTray": "Dieser Desktop zeigt keine Symbole für laufende Programme an. Deshalb muss das Fenster für den Schnellstart offen bleiben."
     }
   },
   "errors": {
@@ -299,7 +322,9 @@
       "GOAL_NAME_EMPTY": "Der Erfolg braucht einen Namen.",
       "SIZE_MEASURE": "Die Größe von {game} konnte nicht berechnet werden: {path}",
       "SIZE_FOLDER": "Dieser Ordner kann nicht gemessen werden: {path}",
-      "LAUNCHER_OPEN": "{launcher} konnte nicht geöffnet werden."
+      "LAUNCHER_OPEN": "{launcher} konnte nicht geöffnet werden.",
+      "SHORTCUT_SET": "Das Tastenkürzel konnte nicht eingerichtet werden.",
+      "TRAY_SHOW": "Das Symbol für {app} konnte nicht angezeigt werden."
     },
     "causes": {
       "arguments_invalid": "In den Startparametern fehlt ein Anführungszeichen.",
@@ -330,7 +355,9 @@
       "key_missing": "Es ist kein API-Key gespeichert.",
       "key_rejected": "Der API-Key ist ungültig.",
       "folder_too_broad": "In diesem Ordner liegt mehr als nur ein Spiel.",
-      "folder_without_game": "Die Spieldatei liegt nicht in diesem Ordner."
+      "folder_without_game": "Die Spieldatei liegt nicht in diesem Ordner.",
+      "shortcut_taken": "Ein anderes Programm benutzt diese Tasten schon.",
+      "shortcut_invalid": "Diese Tasten können nicht als Tastenkürzel benutzt werden."
     },
     "hints": {
       "COLLECTION_DUPLICATE": "Wähle einen anderen Namen.",
@@ -369,7 +396,9 @@
       "key_rejected": "Kopiere den Key noch einmal vollständig von der Seite von SteamGridDB.",
       "GOAL_NAME_EMPTY": "Gib einen Namen ein.",
       "folder_too_broad": "Wähle den Ordner, in dem nur dieses Spiel liegt.",
-      "folder_without_game": "Wähle den Ordner, in dem die Spieldatei liegt."
+      "folder_without_game": "Wähle den Ordner, in dem die Spieldatei liegt.",
+      "shortcut_taken": "Wähle andere Tasten oder ändere sie im anderen Programm.",
+      "shortcut_invalid": "Nimm eine Sondertaste wie Alt und dazu einen Buchstaben, eine Zahl oder eine F-Taste."
     }
   },
   "dice": {
@@ -582,5 +611,41 @@
     "showcaseEmpty": "Stell hier Erfolge aus, auf die du stolz bist.",
     "showcaseNone": "Du hast noch keine Erfolge geschafft.",
     "chosen": "{count} von {max} gewählt"
+  },
+  "keys": {
+    "control": "Strg",
+    "shift": "Umschalt",
+    "space": "Leertaste",
+    "pageUp": "Bild ↑",
+    "pageDown": "Bild ↓"
+  },
+  "tray": {
+    "open": "{app} öffnen",
+    "quick": "Schnellstart",
+    "quit": "{app} beenden"
+  },
+  "quick": {
+    "search": "Welches Spiel?"
+  },
+  "big": {
+    "open": "Controller-Modus öffnen",
+    "leave": "Controller-Modus beenden",
+    "quit": "{app} beenden",
+    "menu": "Menü",
+    "continue": "Weiter",
+    "achievements": "Achievements",
+    "empty": "Füge zuerst mit Maus und Tastatur Spiele hinzu.",
+    "missing": "Die Dateien dieses Spiels wurden nicht gefunden. Beende den Controller-Modus, um das zu beheben.",
+    "paused": "Der Controller steuert gerade nur dein Spiel. Sobald es beendet ist, geht es hier weiter.",
+    "needsMouse": "Dafür brauchst du Maus und Tastatur. Beende vorher den Controller-Modus.",
+    "connected": "Controller verbunden. {button} öffnet den Controller-Modus.",
+    "menuButton": {
+      "xbox": "Die Menü-Taste",
+      "playstation": "Die Options-Taste",
+      "other": "Die Start-Taste"
+    },
+    "hints": {
+      "select": "Auswählen"
+    }
   }
 }

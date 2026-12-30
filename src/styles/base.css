@@ -236,6 +236,20 @@ button:disabled {
   white-space: nowrap;
 }
 
+/* The controller mode has no title bar, and its dialogs are read from a distance. */
+[data-big] {
+  --dl-titlebar: 0px;
+}
+
+[data-big] .overlay .box {
+  zoom: var(--dl-big-zoom, 1);
+}
+
+[data-big] .overlay :focus {
+  outline: 3px solid var(--dl-text);
+  outline-offset: 3px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

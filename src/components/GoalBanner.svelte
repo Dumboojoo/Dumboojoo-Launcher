@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fly } from "svelte/transition";
+  import { big } from "../lib/big.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
   import { goals } from "../lib/goals.svelte";
   import { t } from "../lib/i18n.svelte";
@@ -22,7 +23,7 @@
     const id = current?.gameId;
     goals.dismiss();
     // Another page would close the dialog, and with it lose what was typed.
-    if (dialogs.open) return;
+    if (dialogs.open || big.open) return;
     router.go(id === undefined ? { name: "profile" } : { name: "game", id });
   }
 </script>

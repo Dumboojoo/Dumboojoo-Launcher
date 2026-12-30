@@ -48,6 +48,9 @@ pub enum ErrorCode {
     FolderOpen,
     LinkOpen,
     SettingInvalid,
+    ShortcutSet,
+    /// The symbol next to the clock.
+    TrayShow,
     Internal,
 }
 
@@ -91,6 +94,9 @@ pub enum Cause {
     /// It holds more than one game, for example the whole drive.
     FolderTooBroad,
     FolderWithoutGame,
+    /// Another program already uses it.
+    ShortcutTaken,
+    ShortcutInvalid,
 }
 
 #[derive(Debug, Clone, Serialize)]

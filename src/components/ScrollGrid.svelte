@@ -88,11 +88,12 @@
       viewport.scrollTop = top + layout.rowHeight - height;
     }
     scrollTop = viewport.scrollTop;
-    requestAnimationFrame(() =>
-      list
-        ?.querySelector<HTMLElement>(`[data-index="${next}"] button`)
-        ?.focus({ preventScroll: true }),
-    );
+    requestAnimationFrame(() => {
+      const button = list?.querySelector<HTMLElement>(`[data-index="${next}"] button`);
+      button?.focus({ preventScroll: true });
+      // Also respects the space that a focus ring needs.
+      button?.scrollIntoView({ block: "nearest" });
+    });
   }
 </script>
 

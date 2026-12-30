@@ -1,12 +1,17 @@
 use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 
-use crate::errors::{AppError, AppResult, Cause, ErrorCode};
+use crate::{
+    errors::{AppError, AppResult, Cause, ErrorCode},
+    platform,
+};
 
 const LANGUAGE: &str = "language";
 const STEAM_ACCOUNT: &str = "steam_account";
 const COVER_COLORS: &str = "cover_colors";
 const STEAM_GRID_DB: &str = "steam_grid_db";
+const KEEP_RUNNING: &str = "keep_running";
+const QUICK_SHORTCUT: &str = "quick_shortcut";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -17,6 +22,8 @@ pub struct Settings {
     pub cover_colors: bool,
     /// Looks for missing pictures on the web. Off until the user wants it.
     pub steam_grid_db: bool,
+    /// Closing the window only hides it.
+    pub keep_running: bool,
 }
 
 pub fn load(connection: &Connection) -> AppResult<Settings> {
@@ -24,6 +31,7 @@ pub fn load(connection: &Connection) -> AppResult<Settings> {
         language: read(connection, LANGUAGE)?,
         cover_colors: read(connection, COVER_COLORS)?.as_deref() != Some(OFF),
         steam_grid_db: read(connection, STEAM_GRID_DB)?.as_deref() == Some(ON),
+        keep_running: read(connection, KEEP_RUNNING)?.as_deref() == Some(ON),
     })
 }
 
@@ -33,6 +41,21 @@ pub fn set_cover_colors(connection: &Connection, enabled: bool) -> AppResult<()>
 
 pub fn set_steam_grid_db(connection: &Connection, enabled: bool) -> AppResult<()> {
     write(connection, STEAM_GRID_DB, switch(enabled))
+}
+
+pub fn set_keep_running(connection: &Connection, enabled: bool) -> AppResult<()> {
+    write(connection, KEEP_RUNNING, switch(enabled))
+}
+
+/// `None` if the user has switched it off.
+pub fn quick_shortcut(connection: &Connection) -> AppResult<Option<String>> {
+    let saved = read(connection, QUICK_SHORTCUT)?;
+    let keys = saved.unwrap_or_else(|| platform::QUICK_SHORTCUT.to_owned());
+    Ok(Some(keys).filter(|keys| keys != OFF))
+}
+
+pub fn set_quick_shortcut(connection: &Connection, keys: Option<&str>) -> AppResult<()> {
+    write(connection, QUICK_SHORTCUT, keys.unwrap_or(OFF))
 }
 
 const ON: &str = "on";
@@ -91,11 +114,24 @@ mod tests {
     fn switches_have_a_default() {
         let connection = db::open_in_memory();
         let settings = load(&connection).unwrap();
-        assert!(settings.cover_colors && !settings.steam_grid_db);
+        assert!(settings.cover_colors && !settings.steam_grid_db && !settings.keep_running);
+        set_keep_running(&connection, true).unwrap();
+        assert!(load(&connection).unwrap().keep_running);
         set_cover_colors(&connection, false).unwrap();
         set_steam_grid_db(&connection, true).unwrap();
         let settings = load(&connection).unwrap();
         assert!(!settings.cover_colors && settings.steam_grid_db);
+    }
+
+    #[test]
+    fn the_shortcut_has_a_default_and_can_be_off() {
+        let connection = db::open_in_memory();
+        let keys = |connection| quick_shortcut(connection).unwrap();
+        assert_eq!(keys(&connection).as_deref(), Some(platform::QUICK_SHORTCUT));
+        set_quick_shortcut(&connection, Some("Alt+F9")).unwrap();
+        assert_eq!(keys(&connection).as_deref(), Some("Alt+F9"));
+        set_quick_shortcut(&connection, None).unwrap();
+        assert_eq!(keys(&connection), None);
     }
 
     #[test]

@@ -2,6 +2,7 @@ mod artwork;
 mod artwork_protocol;
 mod brand;
 mod commands;
+mod controller;
 mod db;
 mod errors;
 mod history;
@@ -9,32 +10,49 @@ mod library;
 mod logging;
 mod platform;
 mod playtime;
+mod quick;
 mod settings;
+mod shortcut;
 mod sources;
 mod state;
 mod storage;
+mod tray;
 
-use std::{error::Error, path::PathBuf};
+use std::{error::Error, path::PathBuf, sync::atomic::Ordering};
 
-use tauri::{App, AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, window::Color};
+use tauri::{
+    App, AppHandle, Emitter, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, Window,
+    WindowEvent, window::Color,
+};
 
+use controller::Controllers;
 use state::AppState;
 
 const MAIN_WINDOW: &str = "main";
+const LEAVE_BIG_SCREEN: &str = "leave-big-screen";
 /// Same as `--dl-bg` in the interface, so that no white flash appears.
 const BACKGROUND: Color = Color(12, 12, 12, 255);
 
 pub fn run() {
-    let result = tauri::Builder::default()
-        // Must be the first plugin. A second start only shows the open window.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            show_main_window(app);
-        }))
+    let mut builder = tauri::Builder::default();
+    // Must be the first plugin. A second start only shows the open window. A test with
+    // its own data must not end up in the app the user has open.
+    if test_folder().is_none() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, arguments, _| {
+            if arguments.iter().any(|one| one == quick::ARGUMENT) {
+                quick::show(app);
+            } else {
+                show_main_window(app);
+            }
+        }));
+    }
+    let result = builder
         .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol(
             artwork_protocol::SCHEME,
             artwork_protocol::handle,
         )
+        .on_menu_event(tray::on_menu_event)
         .setup(|app| {
             // Returning the error would end the app without a word.
             if let Err(error) = setup(app) {
@@ -42,6 +60,7 @@ pub fn run() {
             }
             Ok(())
         })
+        .on_window_event(on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::startup_check,
@@ -97,17 +116,32 @@ pub fn run() {
             commands::open_log_file,
             commands::open_data_folder,
             commands::open_repository,
+            commands::window::controller,
+            commands::window::controller_input,
+            commands::window::set_big_screen,
+            commands::window::quit,
+            commands::window::show_main,
+            commands::window::open_quick_start,
+            commands::window::hide_quick_start,
+            commands::window::quick_shortcut,
+            commands::window::set_quick_shortcut,
+            commands::window::set_keep_running,
+            commands::window::set_tray_labels,
             commands::report_frontend_error,
         ])
         .build(tauri::generate_context!());
 
     match result {
-        Ok(app) => app.run(|app, event| {
-            if let RunEvent::Exit = event
-                && let Some(state) = app.try_state::<AppState>()
-            {
-                state.tracker.note_all(&state);
+        Ok(app) => app.run(|app, event| match event {
+            RunEvent::Exit => {
+                if let Some(state) = app.try_state::<AppState>() {
+                    state.tracker.note_all(&state);
+                }
             }
+            // A click on the symbol in the Dock.
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => show_main_window(app),
+            _ => {}
         }),
         Err(error) => fail_to_start(&error),
     }
@@ -146,33 +180,110 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     );
     app.manage(AppState::new(data_dir(app)?, app.path().app_log_dir()?));
 
-    let builder = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::default())
-        .title(brand::APP_NAME)
+    let builder = new_window(app.handle(), MAIN_WINDOW)
         .inner_size(1280.0, 800.0)
         .min_inner_size(900.0, 600.0)
-        .center()
-        .background_color(BACKGROUND)
-        // The interface never leaves its own page.
-        .on_navigation(|url| {
-            url.scheme() == "tauri"
-                || url.host_str() == Some("tauri.localhost")
-                || (cfg!(debug_assertions) && url.host_str() == Some("localhost"))
-        });
+        .center();
     platform::configure_window(builder).build()?;
+
+    app.state::<AppState>().shortcut.prepare(app.handle());
+    Controllers::start(app.handle());
+    if std::env::args().any(|one| one == quick::ARGUMENT) {
+        quick::show(app.handle());
+    }
     Ok(())
 }
 
-/// Development builds can use another folder, so tests never touch a real library.
-fn data_dir(app: &App) -> tauri::Result<PathBuf> {
-    if cfg!(debug_assertions)
-        && let Some(folder) = std::env::var_os("DUMBOOJOO_DATA_DIR")
-    {
-        return Ok(PathBuf::from(folder));
+/// What both windows have in common.
+fn new_window<'a>(
+    app: &'a AppHandle,
+    label: &str,
+) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::default())
+        .title(brand::APP_NAME)
+        .background_color(BACKGROUND)
+        .on_navigation(stays_inside);
+    match test_folder() {
+        // Two apps cannot share the files of the browser if one of them is a test.
+        Some(folder) => builder.data_directory(folder.join("webview")),
+        None => builder,
     }
-    app.path().app_local_data_dir()
+}
+
+/// The interface never leaves its own page.
+fn stays_inside(url: &Url) -> bool {
+    url.scheme() == "tauri"
+        || url.host_str() == Some("tauri.localhost")
+        || (cfg!(debug_assertions) && url.host_str() == Some("localhost"))
+}
+
+fn on_window_event(window: &Window, event: &WindowEvent) {
+    let app = window.app_handle();
+    match (window.label(), event) {
+        (MAIN_WINDOW, WindowEvent::Focused(focused)) => {
+            if let Some(state) = app.try_state::<AppState>() {
+                state.controllers.set_focused(*focused);
+            }
+        }
+        (MAIN_WINDOW, WindowEvent::CloseRequested { api, .. }) => {
+            if tray::is_shown(app) {
+                api.prevent_close();
+                close_to_background(window);
+            } else {
+                // The hidden search window would keep the app alive.
+                app.exit(0);
+            }
+        }
+        // It works like a menu: a click somewhere else closes it.
+        (quick::WINDOW, WindowEvent::Focused(false)) => quick::hide(app),
+        _ => {}
+    }
+}
+
+fn close_to_background(window: &Window) {
+    let app = window.app_handle();
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    // macOS would leave an empty black screen behind. So the first time only ends the
+    // full screen.
+    if cfg!(target_os = "macos") && window.is_fullscreen().unwrap_or(false) {
+        let left = if state.big_screen.load(Ordering::Relaxed) {
+            app.emit_to(MAIN_WINDOW, LEAVE_BIG_SCREEN, ())
+        } else {
+            window.set_fullscreen(false)
+        };
+        if let Err(error) = left {
+            log::warn!("The full screen could not be left: {error}");
+        }
+        return;
+    }
+    match window.hide() {
+        Ok(()) => state.closed.store(true, Ordering::Relaxed),
+        Err(error) => log::warn!("The window could not be hidden: {error}"),
+    }
+}
+
+/// Development builds can use another folder, so tests never touch a real library.
+fn test_folder() -> Option<PathBuf> {
+    let folder = std::env::var_os("DUMBOOJOO_DATA_DIR")?;
+    cfg!(debug_assertions).then(|| PathBuf::from(folder))
+}
+
+fn data_dir(app: &App) -> tauri::Result<PathBuf> {
+    match test_folder() {
+        Some(folder) => Ok(folder),
+        None => app.path().app_local_data_dir(),
+    }
 }
 
 fn show_main_window(app: &AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        state.closed.store(false, Ordering::Relaxed);
+    }
+    // The quick start may have hidden the app as a whole.
+    #[cfg(target_os = "macos")]
+    let _ = app.show();
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _ = window.unminimize();
         let _ = window.show();

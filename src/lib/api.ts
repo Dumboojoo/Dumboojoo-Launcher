@@ -21,6 +21,7 @@ import type {
   PictureKind,
   Profile,
   ProfileForm,
+  QuickShortcut,
   Running,
   Settings,
   SizeProgress,
@@ -28,6 +29,7 @@ import type {
   Suggestions,
   YearReview,
 } from "./types";
+import type { PadStyle, Snapshot } from "./pad";
 
 export const api = {
   appInfo: () => invoke<AppInfo>("app_info"),
@@ -102,6 +104,19 @@ export const api = {
     invoke<FolderCheck>("check_size_folder", { id, folder }),
   setSizeFolder: (id: number, folder: string) => invoke<Game>("set_size_folder", { id, folder }),
   openInLauncher: (id: number) => invoke<void>("open_in_launcher", { id }),
+  controller: () => invoke<{ connected: PadStyle | null; listening: boolean }>("controller"),
+  controllerInput: (snapshot: Snapshot) => invoke<void>("controller_input", { snapshot }),
+  setBigScreen: (enabled: boolean) => invoke<void>("set_big_screen", { enabled }),
+  quit: () => invoke<void>("quit"),
+  showMain: () => invoke<void>("show_main"),
+  openQuickStart: () => invoke<void>("open_quick_start"),
+  hideQuickStart: () => invoke<void>("hide_quick_start"),
+  quickShortcut: () => invoke<QuickShortcut>("quick_shortcut"),
+  /** `null` switches it off. */
+  setQuickShortcut: (keys: string | null) => invoke<QuickShortcut>("set_quick_shortcut", { keys }),
+  setKeepRunning: (enabled: boolean) => invoke<void>("set_keep_running", { enabled }),
+  setTrayLabels: (labels: { open: string; quick: string; quit: string }) =>
+    invoke<void>("set_tray_labels", { labels }),
   openLogFile: () => invoke<void>("open_log_file"),
   openDataFolder: () => invoke<void>("open_data_folder"),
   openRepository: () => invoke<void>("open_repository"),

@@ -22,10 +22,30 @@ pub const NAME: &str = "linux";
 pub const GAME_FILE_EXTENSIONS: &[&str] = &[];
 pub const CAN_RUN_AS_ADMIN: bool = false;
 pub const CAN_SET_WORKING_DIR: bool = true;
+pub const QUICK_SHORTCUT: &str = "Control+Shift+Space";
+pub const TRAY_CLICK_OPENS: bool = true;
 pub const EPIC_MISSING: Cause = Cause::EpicLinuxMissing;
 /// Steam starts games through a program whose command names the game, and Windows
 /// games can only be told apart by their command.
 pub const READS_COMMANDS: bool = true;
+
+/// With Wayland only the desktop itself can set shortcuts. Registering one the old
+/// way seems to work there, but it never arrives.
+pub fn has_global_shortcuts() -> bool {
+    env::var_os("WAYLAND_DISPLAY").is_none()
+        && env::var("XDG_SESSION_TYPE").map_or(true, |kind| kind != "wayland")
+        && env::var_os("DISPLAY").is_some()
+}
+
+/// Some desktops, such as GNOME, only show tray symbols with an extension.
+pub fn has_tray() -> bool {
+    let ask = || -> zbus::Result<bool> {
+        let session = zbus::blocking::Connection::session()?;
+        let name = "org.kde.StatusNotifierWatcher".try_into()?;
+        Ok(zbus::blocking::fdo::DBusProxy::new(&session)?.name_has_owner(name)?)
+    };
+    ask().unwrap_or(false)
+}
 
 pub fn running_steam_app() -> Option<u32> {
     None

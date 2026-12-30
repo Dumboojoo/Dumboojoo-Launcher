@@ -20,8 +20,19 @@ pub const GAME_FILE_EXTENSIONS: &[&str] = &["app", "exe"];
 pub const CAN_RUN_AS_ADMIN: bool = false;
 /// macOS starts apps itself and always uses its own working folder.
 pub const CAN_SET_WORKING_DIR: bool = false;
+pub const QUICK_SHORTCUT: &str = "Super+Shift+Space";
+/// The menu bar always shows a menu.
+pub const TRAY_CLICK_OPENS: bool = false;
 pub const EPIC_MISSING: Cause = Cause::LauncherMissing;
 pub const READS_COMMANDS: bool = false;
+
+pub fn has_global_shortcuts() -> bool {
+    true
+}
+
+pub fn has_tray() -> bool {
+    true
+}
 
 pub fn running_steam_app() -> Option<u32> {
     None

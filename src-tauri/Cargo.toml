@@ -31,8 +31,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Only reads which programs are running, to measure playtime, and how full drives are.
 sysinfo = { version = "0.40", default-features = false, features = ["disk", "system"] }
-tauri = { version = "2.13", features = [] }
+tauri = { version = "2.13", features = ["linux-ksni", "tray-icon"] }
 tauri-plugin-dialog = "2.9"
+tauri-plugin-global-shortcut = "2.4"
 tauri-plugin-log = "2.10"
 tauri-plugin-opener = "2.7"
 tauri-plugin-single-instance = "2.5"
@@ -42,6 +43,10 @@ uuid = { version = "1", features = ["v4"] }
 # small. On Linux it would tie the app to one version of OpenSSL.
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "native-tls", "system-proxy"] }
+
+# Reads controllers. On Windows the browser inside the window does that.
+[target.'cfg(not(windows))'.dependencies]
+gilrs = "0.11"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
@@ -60,6 +65,8 @@ libc = "0.2"
 [target.'cfg(target_os = "linux")'.dependencies]
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls", "system-proxy"] }
 shell-words = "1"
+# Asks the desktop whether it shows tray symbols. Already part of keyring.
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 shell-words = "1"

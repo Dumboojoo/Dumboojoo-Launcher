@@ -25,7 +25,7 @@
         "frame-src": "'none'"
       },
       "dangerousDisableAssetCspModification": ["style-src"],
-      "capabilities": ["main"]
+      "capabilities": ["main", "quick"]
     }
   },
   "bundle": {

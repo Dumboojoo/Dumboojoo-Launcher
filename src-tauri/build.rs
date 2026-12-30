@@ -55,6 +55,17 @@ fn main() {
         "open_log_file",
         "open_data_folder",
         "open_repository",
+        "controller",
+        "controller_input",
+        "set_big_screen",
+        "quit",
+        "show_main",
+        "open_quick_start",
+        "hide_quick_start",
+        "quick_shortcut",
+        "set_quick_shortcut",
+        "set_keep_running",
+        "set_tray_labels",
         "report_frontend_error",
     ]);
     if let Err(error) =

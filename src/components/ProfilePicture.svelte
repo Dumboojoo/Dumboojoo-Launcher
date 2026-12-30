@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, artworkUrl, pickFile, pickUrl } from "../lib/api";
+  import { PICTURE_SIZES } from "../lib/artwork";
   import { errors } from "../lib/errors.svelte";
   import { t } from "../lib/i18n.svelte";
   import type { PictureChange } from "../lib/types";
@@ -44,6 +45,9 @@
   {/if}
   <div>
     <p>{t(`profile.${kind}`)}</p>
+    <p class="dim size">
+      {PICTURE_SIZES[kind].ratio}, {t("add.pixels", PICTURE_SIZES[kind])}
+    </p>
     <div class="buttons">
       <button type="button" class="button" onclick={choose}>
         <Icon name="image" size={18} />{t("add.chooseImage")}
@@ -73,6 +77,12 @@
   p {
     margin-bottom: 6px;
     font-weight: 550;
+  }
+
+  .size {
+    margin-top: -6px;
+    font-size: 13px;
+    font-weight: 400;
   }
 
   .buttons {

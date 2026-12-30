@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { listen } from "@tauri-apps/api/event";
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
+  import Big from "./big/Big.svelte";
   import EmptyLibrary from "./components/EmptyLibrary.svelte";
   import ErrorDialog from "./components/ErrorDialog.svelte";
   import AddOptions from "./components/AddOptions.svelte";
@@ -17,6 +19,8 @@
   import { api } from "./lib/api";
   import { dialogs } from "./lib/dialogs.svelte";
   import { app } from "./lib/app.svelte";
+  import { big } from "./lib/big.svelte";
+  import { controller } from "./lib/controller.svelte";
   import { dice } from "./lib/dice.svelte";
   import { errors } from "./lib/errors.svelte";
   import { goals } from "./lib/goals.svelte";
@@ -30,6 +34,7 @@
   import { router } from "./lib/router.svelte";
   import { sizes } from "./lib/sizes.svelte";
   import { theme } from "./lib/theme.svelte";
+  import type { AppError, Game } from "./lib/types";
   import GamePage from "./pages/GamePage.svelte";
   import Home from "./pages/Home.svelte";
   import Library from "./pages/Library.svelte";
@@ -40,12 +45,14 @@
   import Welcome from "./pages/Welcome.svelte";
 
   let phase = $state<"starting" | "failed" | "welcome" | "ready">("starting");
+  let listening = false;
   const page = $derived(router.page);
   const openGame = $derived(page.name === "game" ? library.game(page.id) : undefined);
 
   /** The game whose colours the interface takes on. Lists stay neutral. */
   const shownGame = $derived.by(() => {
     if (dice.open && dice.result) return dice.result;
+    if (big.open) return big.game;
     if (page.name !== "home") return openGame;
     return library.game(library.selectedId) ?? recentGames(library.games, 1)[0];
   });
@@ -56,6 +63,24 @@
     void library.activity;
     if (phase === "ready") void goals.check();
   });
+
+  // The symbol next to the clock belongs to the system, which knows no language files.
+  $effect(() => {
+    if (phase !== "ready" && phase !== "welcome") return;
+    const labels = { open: t("tray.open"), quick: t("tray.quick"), quit: t("tray.quit") };
+    api.setTrayLabels(labels).catch((error) => errors.show(error));
+  });
+
+  /** The search window has no room for errors, and does not know this list of games. */
+  async function listenToWindows() {
+    await listen("leave-big-screen", () => big.leave());
+    await listen<Game>("quick-started", ({ payload }) => library.update(payload));
+    await listen<{ gameId?: number; error: AppError }>("quick-failed", ({ payload }) => {
+      const game = library.game(payload.gameId);
+      if (game) library.showLaunchError(game, payload.error);
+      else errors.show(payload.error);
+    });
+  }
 
   /** After coming back, for example from a game. */
   function refresh() {
@@ -76,6 +101,11 @@
       void library.checkFiles();
       void library.refreshPlaytimes();
       playing.start().catch((error) => errors.show(error));
+      if (!listening) {
+        listening = true;
+        listenToWindows().catch((error) => errors.show(error));
+        controller.start().catch((error) => errors.show(error));
+      }
       online.start(settings.steamGridDb).catch((error) => errors.show(error));
     } catch (error) {
       phase = "failed";
@@ -99,7 +129,9 @@
 
 <svelte:window onfocus={() => phase === "ready" && refresh()} />
 
-<div class="app">
+{#if big.open}<Big />{/if}
+
+<div class="app" hidden={big.open}>
   <div class="titlebar"><TitleBar navigation={phase === "ready"} /></div>
 
   <div class="content" inert={dialogs.open}>
@@ -147,7 +179,7 @@
 {#if library.editor}
   {#key library.editor}<GameForm editor={library.editor} />{/key}
 {/if}
-{#if dice.open}<DiceDialog />{/if}
+{#if dice.open && !big.open}<DiceDialog />{/if}
 {#if profile.editing}<ProfileDialog />{/if}
 {#if sizes.asking}<SizeDialog game={sizes.asking} />{/if}
 <ErrorDialog />

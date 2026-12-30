@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { artworkUrl } from "../lib/api";
   import { app } from "../lib/app.svelte";
+  import { big } from "../lib/big.svelte";
   import { APP_NAME } from "../lib/brand";
   import { dialogs } from "../lib/dialogs.svelte";
   import { errors } from "../lib/errors.svelte";
@@ -55,6 +56,15 @@
         </button>
       {/each}
     </nav>
+    <button
+      class="big"
+      inert={dialogs.open}
+      title={t("big.open")}
+      aria-label={t("big.open")}
+      onclick={() => big.enter()}
+    >
+      <Icon name="gamepad" size={22} />
+    </button>
     <button
       class="profile"
       inert={dialogs.open}
@@ -150,8 +160,23 @@
     outline-offset: -4px;
   }
 
+  .big {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 34px;
+    margin: 0 8px 0 auto;
+    border-radius: 8px;
+    color: var(--dl-text-dim);
+  }
+
+  .big:hover {
+    background: rgb(255 255 255 / 0.14);
+    color: var(--dl-text);
+  }
+
   .profile {
-    margin: 0 14px 0 auto;
+    margin-right: 14px;
     border-radius: 50%;
   }
 

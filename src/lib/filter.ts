@@ -3,7 +3,7 @@ import type { Game, SourceId } from "./types";
 export type SortKey = "name" | "lastPlayed" | "playtime" | "added";
 export type Scope = "all" | "favorites" | { collection: number } | { source: SourceId };
 
-function normalise(text: string): string {
+export function normalise(text: string): string {
   // "Pokemon" also finds "Pokémon".
   return text
     .normalize("NFD")

@@ -26,6 +26,11 @@ class PlayingStore {
     this.#running = running;
   }
 
+  /** The first running game. */
+  get current(): Running | undefined {
+    return this.#running[0];
+  }
+
   has(id: number): boolean {
     return this.#running.some(({ gameId }) => gameId === id);
   }

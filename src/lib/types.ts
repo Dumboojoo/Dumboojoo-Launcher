@@ -105,6 +105,8 @@ export interface AppInfo {
   platform: "windows" | "macos" | "linux";
   canRunAsAdmin: boolean;
   canSetWorkingDir: boolean;
+  /** The system can show a symbol for an app without a window. */
+  canKeepRunning: boolean;
   gameFileExtensions: string[];
 }
 
@@ -112,6 +114,16 @@ export interface Settings {
   language: string | null;
   coverColors: boolean;
   steamGridDb: boolean;
+  keepRunning: boolean;
+}
+
+export interface QuickShortcut {
+  supported: boolean;
+  keys: string | null;
+  /** Off, or another program uses the same keys. */
+  active: boolean;
+  /** Without support, the system's own settings can run this. */
+  command: string | null;
 }
 
 export interface Suggestions {

@@ -7,7 +7,7 @@ mod watch;
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
-    sync::{Condvar, Mutex, MutexGuard, PoisonError},
+    sync::{Condvar, Mutex, MutexGuard, PoisonError, atomic::Ordering},
     thread,
     time::Duration,
 };
@@ -23,7 +23,7 @@ use self::{
 use crate::{
     errors::{AppError, AppResult},
     library::{Game, Library, now},
-    platform,
+    platform, show_main_window,
     sources::SourceId,
     state::AppState,
 };
@@ -203,6 +203,7 @@ impl Tracker {
             }
         }
         *resumed = true;
+        state.controllers.set_playing(!tracker.running().is_empty());
         let app = app.clone();
         thread::Builder::new()
             .name("playtime".into())
@@ -216,6 +217,16 @@ impl Tracker {
             running: self.running(),
             changed,
         };
+        let state = app.state::<AppState>();
+        let over = playing.running.is_empty();
+        let ended = state.controllers.set_playing(!over) && over;
+        let wanted = state.big_screen.load(Ordering::Relaxed)
+            && !state.closed.load(Ordering::Relaxed)
+            && !state.controllers.is_starting();
+        if ended && wanted {
+            // Whoever holds a controller cannot click on a window.
+            show_main_window(app);
+        }
         if let Err(error) = app.emit(EVENT, playing) {
             log::warn!("Could not tell the interface about a running game: {error}");
         }

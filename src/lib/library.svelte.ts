@@ -101,8 +101,12 @@ class LibraryStore {
       setTimeout(() => (this.launching = undefined), LAUNCH_PAUSE);
     } catch (error) {
       this.launching = undefined;
-      errors.show(error, (shown) => this.#launchActions(game, shown));
+      this.showLaunchError(game, error);
     }
+  }
+
+  showLaunchError(game: Game, error: unknown) {
+    errors.show(error, (shown) => this.#launchActions(game, shown));
   }
 
   #launchActions(game: Game, error: AppError): ErrorAction[] {

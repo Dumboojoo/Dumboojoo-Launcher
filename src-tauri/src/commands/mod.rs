@@ -7,6 +7,7 @@ pub mod playtime;
 pub mod profile;
 pub mod statistics;
 pub mod storage;
+pub mod window;
 
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
@@ -59,10 +60,11 @@ pub struct AppInfo {
     platform: &'static str,
     can_run_as_admin: bool,
     can_set_working_dir: bool,
+    can_keep_running: bool,
     game_file_extensions: &'static [&'static str],
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn app_info(app: AppHandle) -> AppInfo {
     AppInfo {
         name: brand::APP_NAME,
@@ -72,6 +74,7 @@ pub fn app_info(app: AppHandle) -> AppInfo {
         platform: platform::NAME,
         can_run_as_admin: platform::CAN_RUN_AS_ADMIN,
         can_set_working_dir: platform::CAN_SET_WORKING_DIR,
+        can_keep_running: platform::has_tray(),
         game_file_extensions: platform::GAME_FILE_EXTENSIONS,
     }
 }
@@ -85,6 +88,8 @@ pub fn startup_check(app: AppHandle, state: AppStateRef) -> AppResult<()> {
         if let Err(error) = Tracker::start(&app) {
             error.log();
         }
+        let keys = state.with_db(settings::quick_shortcut)?;
+        state.shortcut.restore(&app, keys);
         Ok(())
     })
 }

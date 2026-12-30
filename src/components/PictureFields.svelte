@@ -2,7 +2,7 @@
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import { onMount } from "svelte";
   import { api, artworkUrl, pickFile, pickUrl } from "../lib/api";
-  import { pictureOf } from "../lib/artwork";
+  import { PICTURE_SIZES, pictureOf } from "../lib/artwork";
   import { errors } from "../lib/errors.svelte";
   import { t } from "../lib/i18n.svelte";
   import { online } from "../lib/online.svelte";
@@ -127,7 +127,7 @@
 
 <div>
   <p class="label">{t("add.pictures")}</p>
-  <p class="dim small">{t("add.dropHint")}</p>
+  <p class="dim small">{t("add.dropHint")} {t("add.sizeHint")}</p>
 
   <div class="fields">
     {#each PICTURE_KINDS as kind (kind)}
@@ -140,39 +140,45 @@
           {/if}
         </div>
         <div class="bar">
-          <span>{t(`add.${kind}`)}</span>
-          {#if online.ready}
+          <span class="name">
+            {t(`add.${kind}`)}
+            <span class="dim">{PICTURE_SIZES[kind].ratio}</span>
+            <span class="dim pixels">{t("add.pixels", PICTURE_SIZES[kind])}</span>
+          </span>
+          <span class="tools">
+            {#if online.ready}
+              <button
+                type="button"
+                class="icon-button"
+                title={t("add.suggestions")}
+                aria-label={t("add.suggestionsFor", { kind: t(`add.${kind}`) })}
+                aria-expanded={open === kind}
+                onclick={() => (open === kind ? closeSuggestions() : suggest(kind))}
+              >
+                <Icon name="sparkle" size={18} />
+              </button>
+            {/if}
             <button
               type="button"
               class="icon-button"
-              title={t("add.suggestions")}
-              aria-label={t("add.suggestionsFor", { kind: t(`add.${kind}`) })}
-              aria-expanded={open === kind}
-              onclick={() => (open === kind ? closeSuggestions() : suggest(kind))}
+              title={t("add.chooseImage")}
+              aria-label="{t(`add.${kind}`)}: {t('add.chooseImage')}"
+              onclick={() => choose(kind)}
             >
-              <Icon name="sparkle" size={18} />
+              <Icon name="folder" size={18} />
             </button>
-          {/if}
-          <button
-            type="button"
-            class="icon-button"
-            title={t("add.chooseImage")}
-            aria-label="{t(`add.${kind}`)}: {t('add.chooseImage')}"
-            onclick={() => choose(kind)}
-          >
-            <Icon name="folder" size={18} />
-          </button>
-          {#if urls[kind] && changes[kind]?.action !== "remove"}
-            <button
-              type="button"
-              class="icon-button"
-              title={t("add.removeImage")}
-              aria-label="{t(`add.${kind}`)}: {t('add.removeImage')}"
-              onclick={() => remove(kind)}
-            >
-              <Icon name="trash" size={18} />
-            </button>
-          {/if}
+            {#if urls[kind] && changes[kind]?.action !== "remove"}
+              <button
+                type="button"
+                class="icon-button"
+                title={t("add.removeImage")}
+                aria-label="{t(`add.${kind}`)}: {t('add.removeImage')}"
+                onclick={() => remove(kind)}
+              >
+                <Icon name="trash" size={18} />
+              </button>
+            {/if}
+          </span>
         </div>
       </div>
     {/each}
@@ -287,16 +293,27 @@
 
   .bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    padding: 2px 2px 2px 10px;
+    padding: 4px 2px 4px 10px;
     font-size: 13px;
+    line-height: 1.35;
   }
 
-  .bar span {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  /* Below the text if there is no room beside it. */
+  .tools {
+    display: flex;
+    margin-left: auto;
+  }
+
+  .name .dim {
+    margin-left: 4px;
+  }
+
+  .name .pixels {
+    display: block;
+    margin: 0;
+    white-space: nowrap;
   }
 
   .bar .icon-button {
