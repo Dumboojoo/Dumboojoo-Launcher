@@ -379,7 +379,8 @@
       "script_too_slow": "The script took too long.",
       "script_too_big": "The script used too much memory.",
       "start_unfinished": "The last start with mods was not finished.",
-      "mod_already_there": "The folder is already in the mods folder."
+      "mod_already_there": "The folder is already in the mods folder.",
+      "mod_has_own_files": "The folder of the old mod contains files of its own."
     },
     "hints": {
       "COLLECTION_DUPLICATE": "Choose another name.",
@@ -437,7 +438,8 @@
       "script_too_slow": "{app} keeps running normally. Restart the mod, or write to its author if it happens again.",
       "script_too_big": "{app} keeps running normally. Restart the mod, or write to its author if it happens again.",
       "start_unfinished": "Turn off the mod you changed last in the settings, and then allow mods again.",
-      "mod_already_there": "There is no need to install it. Just turn the mod on in the list."
+      "mod_already_there": "There is no need to install it. Just turn the mod on in the list.",
+      "mod_has_own_files": "Nothing was replaced, so that nothing gets lost. Move the old folder or delete the mod, and then install again."
     }
   },
   "dice": {

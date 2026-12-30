@@ -73,6 +73,9 @@ impl Prepared {
         let target = old.map_or_else(|| free_folder(mods, &self.manifest.id), Path::to_path_buf);
         let aside = mods.join(format!("{TEMPORARY}old-{}", Uuid::new_v4()));
         let replaces = target.exists();
+        if let Some(file) = own_file(&target, 0) {
+            return Err(failed(Cause::ModHasOwnFiles, file));
+        }
         if replaces {
             fs::rename(&target, &aside).map_err(|error| io_failed(&error))?;
         }
@@ -87,6 +90,46 @@ impl Prepared {
         }
         Ok(())
     }
+}
+
+/// Something in the folder that an installation would have left out, for example `.git`.
+/// Then someone works in it, and replacing it would lose that for good.
+fn own_file(folder: &Path, depth: usize) -> Option<String> {
+    /// The system makes these on its own.
+    const SYSTEM: [&str; 3] = [".ds_store", "thumbs.db", "desktop.ini"];
+    fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .find_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if SYSTEM.contains(&name.to_lowercase().as_str()) {
+                return None;
+            }
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() && !left_out(&name) && depth < MAX_DEPTH => {
+                    own_file(&entry.path(), depth + 1)
+                }
+                Ok(kind) if kind.is_file() && is_wanted(Path::new(&name)) => None,
+                _ => Some(name),
+            }
+        })
+}
+
+fn left_out(folder: &str) -> bool {
+    folder.starts_with('.') || folder == "node_modules"
+}
+
+/// `name` is relative to the folder of the mod.
+fn is_wanted(name: &Path) -> bool {
+    let hidden = name
+        .components()
+        .any(|part| part.as_os_str().to_string_lossy().starts_with('.'));
+    let kind = name
+        .extension()
+        .or_else(|| name.file_name())
+        .map(|kind| kind.to_string_lossy().to_lowercase());
+    !hidden && kind.is_some_and(|kind| KINDS.contains(&kind.as_str()))
 }
 
 fn free_folder(mods: &Path, id: &str) -> PathBuf {
@@ -146,14 +189,7 @@ struct Target<'a> {
 impl Target<'_> {
     /// `name` is relative and was checked before.
     fn write(&mut self, name: &Path, from: impl Read) -> AppResult<()> {
-        let hidden = name
-            .components()
-            .any(|part| part.as_os_str().to_string_lossy().starts_with('.'));
-        let kind = name
-            .extension()
-            .or_else(|| name.file_name())
-            .map(|kind| kind.to_string_lossy().to_lowercase());
-        if hidden || !kind.is_some_and(|kind| KINDS.contains(&kind.as_str())) {
+        if !is_wanted(name) {
             return Ok(());
         }
         self.files += 1;
@@ -198,9 +234,7 @@ fn copy_folder(from: &Path, inner: &Path, target: &mut Target) -> AppResult<()> 
         // Does not follow links, so they are neither a file nor a folder here.
         let kind = entry.file_type().map_err(|error| io_failed(&error))?;
         let name = inner.join(entry.file_name());
-        if entry.file_name().to_string_lossy().starts_with('.')
-            || entry.file_name() == "node_modules"
-        {
+        if left_out(&entry.file_name().to_string_lossy()) {
             continue;
         }
         if kind.is_dir() {
@@ -383,6 +417,30 @@ mod tests {
         );
         assert!(mine.join("picture.psd").exists());
         assert_eq!(fs::read_dir(&mods).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn a_folder_someone_works_in_is_not_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mods, from) = (dir.path().join("mods"), dir.path().join("from"));
+        let mine = mods.join("night");
+        fs::create_dir_all(mine.join("img")).unwrap();
+        fs::create_dir_all(&from).unwrap();
+        fs::write(from.join("mod.json"), MANIFEST).unwrap();
+        let replace = || prepare(&mods, &from).unwrap().keep(&mods, Some(&mine));
+        for own in [".git", "img/a.psd", "node_modules"] {
+            let own = mine.join(own);
+            fs::create_dir_all(own.parent().unwrap()).unwrap();
+            fs::write(&own, "work").unwrap();
+            assert_eq!(replace().unwrap_err().cause, Cause::ModHasOwnFiles);
+            assert!(own.exists());
+            fs::remove_file(own).unwrap();
+        }
+        fs::write(mine.join("Thumbs.db"), "").unwrap();
+        fs::write(mine.join("img/a.png"), "").unwrap();
+        replace().unwrap();
+        assert_eq!(fs::read_dir(&mine).unwrap().count(), 1);
+        assert_eq!(fs::read_dir(&mods).unwrap().count(), 1);
     }
 
     #[test]

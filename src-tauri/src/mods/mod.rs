@@ -60,6 +60,9 @@ pub struct Approval {
     pub folder: String,
     pub author: String,
     pub permissions: Vec<Permission>,
+    /// Whether the user was asked about a script. Even one without permissions needs that.
+    #[serde(default)]
+    pub script: bool,
 }
 
 pub struct Mods {
@@ -226,12 +229,11 @@ impl Mod {
     /// The content, if the user has agreed to everything it wants.
     fn active(&self, approved: &Approved) -> Option<(&Manifest, &Content)> {
         let (manifest, content) = (self.manifest.as_ref()?, self.content.as_ref().ok()?);
-        let allowed = &self.approval(approved)?.permissions;
-        manifest
-            .permissions
-            .iter()
-            .all(|wanted| allowed.contains(wanted))
-            .then_some((manifest, content))
+        let approval = self.approval(approved)?;
+        let mut wanted = manifest.permissions.iter();
+        let agreed = wanted.all(|wanted| approval.permissions.contains(wanted))
+            && (approval.script || manifest.script.is_none());
+        agreed.then_some((manifest, content))
     }
 }
 
@@ -347,6 +349,21 @@ impl Inner {
             .find_map(|(_, content)| content.theme.as_ref())
     }
 
+    /// Also for a mod whose `mod.json` cannot be read any more. The id is then the one the
+    /// user has agreed to, or the name of the folder, as after every installation.
+    fn id_of(&self, one: &Mod) -> String {
+        let folder = one.folder_name();
+        one.id()
+            .or_else(|| {
+                let mut approved = self.approved.iter();
+                approved
+                    .find(|(_, approval)| approval.folder == folder)
+                    .map(|(id, _)| id.as_str())
+            })
+            .unwrap_or(&folder)
+            .to_owned()
+    }
+
     fn by_id(&self, id: &str) -> AppResult<&Mod> {
         self.list
             .iter()
@@ -427,7 +444,7 @@ impl Mods {
     pub fn start(app: &AppHandle, safe_mode: bool) -> AppResult<()> {
         let state = app.state::<AppState>();
         let mods = &state.mods;
-        let approved = state.with_db(settings::mods)?;
+        let approved = state.with_db(|db| mods.approved(db))?;
         let playing = state.tracker.running();
         {
             let mut inner = mods.lock();
@@ -436,6 +453,10 @@ impl Mods {
             }
             inner.started = true;
             inner.playing = playing;
+            if approved.is_empty() {
+                // Then no mod can be the reason.
+                let _ = fs::remove_file(&mods.marker);
+            }
             inner.safe_mode = if mods.marker.exists() {
                 Some(SafeMode::Crashed)
             } else if safe_mode {
@@ -453,10 +474,11 @@ impl Mods {
         mods.refresh(app)
     }
 
-    /// Makes the folder and watches it, also after someone has deleted it.
-    pub fn watch(&self, app: &AppHandle) {
+    /// Makes the folder and watches it, also after someone has deleted it. `again` helps
+    /// if another folder has taken its place, which nobody notices otherwise.
+    pub fn watch(&self, app: &AppHandle, again: bool) {
         let mut watcher = self.watcher.lock().unwrap_or_else(PoisonError::into_inner);
-        if watcher.is_some() && self.folder.is_dir() {
+        if watcher.is_some() && self.folder.is_dir() && !again {
             return;
         }
         // As long as it is watched, Windows does not let go of a deleted folder.
@@ -526,11 +548,16 @@ impl Mods {
 
     /// Reads the folder again and brings everything in line with it.
     pub fn refresh(&self, app: &AppHandle) -> AppResult<()> {
-        self.watch(app);
+        self.watch(app, false);
         {
             let mut inner = self.lock();
             // Under the lock, so that an older list never replaces a newer one.
             inner.approved = app.state::<AppState>().with_db(|db| self.approved(db))?;
+            // Whatever broke the last start is no longer switched on.
+            if inner.approved.is_empty() && inner.safe_mode == Some(SafeMode::Crashed) {
+                inner.safe_mode = None;
+                let _ = fs::remove_file(&self.marker);
+            }
             inner.list = scan(&self.folder, inner.safe_mode.is_none());
             inner.update_scripts(app);
         }
@@ -584,7 +611,7 @@ impl Mods {
     }
 
     pub fn install(&self, app: &AppHandle, from: &Path) -> AppResult<Installed> {
-        self.watch(app);
+        self.watch(app, false);
         // Copying can take a while, so it happens before the lock.
         let prepared = install::prepare(&self.folder, from)?;
         let id = prepared.manifest.id.clone();
@@ -604,8 +631,14 @@ impl Mods {
         Ok(Installed { id, replaced })
     }
 
-    /// `permissions` are the ones the user has seen.
-    pub fn enable(&self, app: &AppHandle, id: &str, permissions: &[Permission]) -> AppResult<()> {
+    /// `permissions` and `script` are what the user has seen.
+    pub fn enable(
+        &self,
+        app: &AppHandle,
+        id: &str,
+        permissions: &[Permission],
+        script: bool,
+    ) -> AppResult<()> {
         {
             let mut inner = self.lock();
             let has_theme = |one: &Mod| {
@@ -634,6 +667,7 @@ impl Mods {
                     .map(|manifest| manifest.author.clone())
                     .unwrap_or_default(),
                 permissions: permissions.to_vec(),
+                script,
             };
             app.state::<AppState>().with_db(|db| {
                 change(db, |approved| {
@@ -669,23 +703,20 @@ impl Mods {
                 AppError::from_io(ErrorCode::ModChange, &error).with("mod", one.name())
             })?;
             // Another mod with the same id keeps the notes, but nobody has agreed to it.
+            let id = inner.id_of(one);
             let twice = inner
                 .list
                 .iter()
-                .filter(|other| other.id() == one.id())
-                .count()
-                > 1;
-            if let Some(id) = one.id() {
-                app.state::<AppState>().with_db(|db| {
-                    change(db, |approved| {
-                        approved.remove(id);
-                    })?;
-                    if twice {
-                        return Ok(());
-                    }
-                    settings::delete_mod_data(db, id)
+                .any(|other| other.id() == Some(&id) && other.folder != one.folder);
+            app.state::<AppState>().with_db(|db| {
+                change(db, |approved| {
+                    approved.remove(&id);
                 })?;
-            }
+                if twice {
+                    return Ok(());
+                }
+                settings::delete_mod_data(db, &id)
+            })?;
         }
         self.refresh(app)
     }
@@ -896,6 +927,7 @@ mod tests {
             folder: folder.to_owned(),
             author: "A".to_owned(),
             permissions: permissions.to_vec(),
+            script: true,
         }
     }
 
@@ -1051,6 +1083,38 @@ mod tests {
         mods.mark(&mut mods.lock());
         mods.closed();
         assert!(!mods.marker.exists());
+    }
+
+    #[test]
+    fn a_theme_cannot_become_a_script_in_silence() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = |rest| [("mod.json", manifest("a", rest)), ("m.js", String::new())];
+        let write = |rest| {
+            for (file, text) in files(rest) {
+                write(dir.path(), "a", &[(file, text.as_str())]);
+            }
+            let mut inner = inner(dir.path());
+            let mut agreed = approval("a", &[]);
+            agreed.script = false;
+            inner.approved.insert("a".to_owned(), agreed);
+            inner.info(&inner.list[0]).status
+        };
+        super::fs::create_dir_all(dir.path().join("a")).unwrap();
+        fs::write(dir.path().join("a/t.css"), ":root { --dl-gap: 20px }").unwrap();
+        assert_eq!(write(r#""theme": "t.css""#), Status::On);
+        assert_eq!(write(r#""script": "m.js""#), Status::Asks);
+    }
+
+    #[test]
+    fn finds_the_id_of_a_broken_mod() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "folder", &[("mod.json", "{")]);
+        let mut inner = inner(dir.path());
+        assert_eq!(inner.id_of(&inner.list[0]), "folder");
+        inner
+            .approved
+            .insert("log".to_owned(), approval("folder", &[]));
+        assert_eq!(inner.id_of(&inner.list[0]), "log");
     }
 
     #[test]

@@ -702,18 +702,24 @@ mod tests {
             "try { while (true) {} } finally { while (true) {} }",
             "/(a+)+$/.test('a'.repeat(40) + 'b')",
             "Promise.resolve().then(() => { while (true) {} })",
-            "const again = () => Promise.resolve().then(again); again()",
+            "const again = () => { Promise.resolve().then(again); }; again()",
         ] {
             assert_eq!(failure(code, &ALL).0, Cause::ScriptTooSlow, "{code}");
         }
-        assert_eq!(
-            failure(
-                "const a = []; while (true) a.push(new Array(1000).fill(1.5))",
-                &ALL
-            )
-            .0,
-            Cause::ScriptTooBig
-        );
+        for code in [
+            "const a = []; while (true) a.push(new Array(1000).fill(1.5))",
+            "const a = []; const again = () => { a.push(new Array(1000).fill(1.5));
+               Promise.resolve().then(again); }; again()",
+            "const a = []; const again = () => { a.push(new Array(1000).fill(1.5));
+               return Promise.resolve().then(again); }; again()",
+            "const a = ['x'.repeat(2 ** 22).split('')]",
+        ] {
+            assert_eq!(failure(code, &ALL).0, Cause::ScriptTooBig, "{code}");
+        }
+        // Each step waits for the next one. A fast computer runs out of memory first.
+        let endless = "const again = () => Promise.resolve().then(again); again()";
+        let cause = failure(endless, &ALL).0;
+        assert!([Cause::ScriptTooBig, Cause::ScriptTooSlow].contains(&cause));
         for code in [
             "const f = () => f() + 1; f()",
             "throw { toString() { while (true) {} } }",

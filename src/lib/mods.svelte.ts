@@ -121,7 +121,7 @@ class ModStore {
     if (!mod.id) return;
     this.#reported.clear();
     try {
-      await api.enableMod(mod.id, mod.permissions);
+      await api.enableMod(mod.id, mod.permissions, mod.hasScript);
     } catch (error) {
       errors.showWithRetry(error, () => this.enable(mod), mod.name);
     }

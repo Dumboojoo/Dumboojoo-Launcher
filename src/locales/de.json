@@ -379,7 +379,8 @@
       "script_too_slow": "Das Skript hat zu lange gebraucht.",
       "script_too_big": "Das Skript hat zu viel Speicher gebraucht.",
       "start_unfinished": "Der letzte Start mit Mods wurde nicht fertig.",
-      "mod_already_there": "Der Ordner liegt schon im Mod-Ordner."
+      "mod_already_there": "Der Ordner liegt schon im Mod-Ordner.",
+      "mod_has_own_files": "Im Ordner des alten Mods liegen eigene Dateien."
     },
     "hints": {
       "COLLECTION_DUPLICATE": "Wähle einen anderen Namen.",
@@ -437,7 +438,8 @@
       "script_too_slow": "{app} läuft normal weiter. Starte den Mod neu, oder schreib seinem Autor, wenn es wieder passiert.",
       "script_too_big": "{app} läuft normal weiter. Starte den Mod neu, oder schreib seinem Autor, wenn es wieder passiert.",
       "start_unfinished": "Schalte den zuletzt geänderten Mod in den Einstellungen aus und lass die Mods dann wieder zu.",
-      "mod_already_there": "Du musst ihn nicht installieren. Schalte den Mod einfach in der Liste ein."
+      "mod_already_there": "Du musst ihn nicht installieren. Schalte den Mod einfach in der Liste ein.",
+      "mod_has_own_files": "Damit nichts verloren geht, wurde nichts ersetzt. Verschiebe den alten Ordner oder lösche den Mod, und installiere dann noch einmal."
     }
   },
   "dice": {

@@ -191,6 +191,7 @@ mod tests {
             folder: "a".to_owned(),
             author: "A".to_owned(),
             permissions: vec![Permission::Games],
+            script: true,
         };
         let approved = Approved::from([("a".to_owned(), approval)]);
         set_mods(&connection, &approved).unwrap();

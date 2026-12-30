@@ -166,6 +166,8 @@ pub fn run(
     }
 }
 
+const OUT_OF_MEMORY: &str = "out of memory";
+
 pub fn shorten(details: &str) -> String {
     details.chars().take(MAX_DETAILS).collect()
 }
@@ -200,7 +202,10 @@ fn work<R: BufRead + 'static, W: Write + 'static>(
             wire.borrow().busy(true);
             let mut result = work().catch(&ctx).map_err(|error| explain(&error));
             if result.is_ok() {
-                result = ctx.drain_jobs().map_err(|error| error.to_string());
+                result = ctx.drain_jobs().map_err(|error| {
+                    let thrown = error.into_value(&ctx);
+                    thrown.map_or_else(|_| error.to_string(), |value| describe(&value))
+                });
             }
             wire.borrow().busy(false);
             if result.is_ok()
@@ -211,7 +216,7 @@ fn work<R: BufRead + 'static, W: Write + 'static>(
             result.map_err(|details| {
                 let reason = if Instant::now() > deadline.get() {
                     Reason::TooSlow
-                } else if details.contains("out of memory") {
+                } else if details.contains(OUT_OF_MEMORY) {
                     Reason::TooBig
                 } else {
                     Reason::Error
@@ -290,6 +295,10 @@ fn describe(value: &rquickjs::Value<'_>) -> String {
         let message = exception.message().unwrap_or_default();
         let stack = exception.stack().unwrap_or_default();
         return format!("{message}\n{stack}").trim().to_owned();
+    }
+    // Without memory for an error, the engine throws this instead.
+    if value.is_null() {
+        return format!("{OUT_OF_MEMORY}, or null was thrown");
     }
     value
         .as_string()

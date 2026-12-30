@@ -19,6 +19,9 @@ Only these files are installed: `json`, `css`, `js`, `jpg`, `png`, `webp`, `woff
 Give your copy an `id` of its own. If two mods have the same one, both stay off. If you change
 the `id`, the `author` or the name of the folder, turn the mod on again.
 
+Installing a mod replaces the one with the same `id`, together with your changes. Only if there
+are other files in its folder, such as `.git`, the launcher leaves it alone and tells you.
+
 ## mod.json
 
 ```json

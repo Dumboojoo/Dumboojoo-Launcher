@@ -35,8 +35,9 @@ pub fn enable_mod(
     state: AppStateRef,
     id: String,
     permissions: Vec<Permission>,
+    script: bool,
 ) -> AppResult<()> {
-    guarded(|| state.mods.enable(&app, &id, &permissions))
+    guarded(|| state.mods.enable(&app, &id, &permissions, script))
 }
 
 #[tauri::command(async)]
@@ -51,7 +52,10 @@ pub fn remove_mod(app: AppHandle, state: AppStateRef, folder: String) -> AppResu
 
 #[tauri::command(async)]
 pub fn reload_mods(app: AppHandle, state: AppStateRef) -> AppResult<()> {
-    guarded(|| state.mods.refresh(&app))
+    guarded(|| {
+        state.mods.watch(&app, true);
+        state.mods.refresh(&app)
+    })
 }
 
 #[tauri::command(async)]
@@ -70,7 +74,7 @@ pub fn mods_ready(state: AppStateRef, finished: bool) {
 #[tauri::command(async)]
 pub fn open_mods_folder(app: AppHandle, state: AppStateRef) -> AppResult<()> {
     guarded(|| {
-        state.mods.watch(&app);
+        state.mods.watch(&app, true);
         let folder = &state.mods.folder;
         fs::create_dir_all(folder)
             .map_err(|error| AppError::from_io(ErrorCode::FolderOpen, &error).path(folder))?;

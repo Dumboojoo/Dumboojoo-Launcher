@@ -125,8 +125,8 @@ export const api = {
   listMods: () => invoke<ModList>("list_mods"),
   modLook: () => invoke<{ theme: ThemeLook | null; languages: LanguagePack[] }>("mod_look"),
   installMod: (path: string) => invoke<{ id: string; replaced: boolean }>("install_mod", { path }),
-  enableMod: (id: string, permissions: ModPermission[]) =>
-    invoke<void>("enable_mod", { id, permissions }),
+  enableMod: (id: string, permissions: ModPermission[], script: boolean) =>
+    invoke<void>("enable_mod", { id, permissions, script }),
   disableMod: (id: string) => invoke<void>("disable_mod", { id }),
   removeMod: (folder: string) => invoke<void>("remove_mod", { folder }),
   reloadMods: () => invoke<void>("reload_mods"),

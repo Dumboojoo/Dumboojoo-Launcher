@@ -112,6 +112,8 @@ pub enum Cause {
     ModDuplicate,
     /// It is already in the folder for mods.
     ModAlreadyThere,
+    /// Its folder holds files that no installation has put there.
+    ModHasOwnFiles,
     ModFileMissing,
     ModFileInvalid,
     ModTooLarge,
