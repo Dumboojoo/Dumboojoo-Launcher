@@ -1,0 +1,221 @@
+@font-face {
+  font-family: "Instrument Sans Variable";
+  src: url("@fontsource-variable/instrument-sans/files/instrument-sans-latin-wdth-normal.woff2")
+    format("woff2-variations");
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+
+@font-face {
+  font-family: "Instrument Sans Variable";
+  src: url("@fontsource-variable/instrument-sans/files/instrument-sans-latin-ext-wdth-normal.woff2")
+    format("woff2-variations");
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  color-scheme: dark;
+
+  --dl-bg: #0c0c0c;
+  --dl-surface: #171717;
+  --dl-surface-raised: #242424;
+  --dl-line: rgb(255 255 255 / 0.11);
+  --dl-line-strong: rgb(255 255 255 / 0.42);
+  --dl-text: #f5f5f5;
+  --dl-text-dim: #b0b0b0;
+  --dl-accent: #f5f5f5;
+  --dl-on-accent: #0c0c0c;
+  --dl-danger: #ff9c86;
+
+  --dl-font: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --dl-radius: 10px;
+  --dl-radius-cover: 7px;
+  --dl-gap: 20px;
+  --dl-page: 40px;
+  --dl-titlebar: 44px;
+  --dl-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--dl-bg);
+  color: var(--dl-text);
+  font: 400 15px/1.5 var(--dl-font);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 650;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--dl-accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--dl-accent);
+  color: var(--dl-on-accent);
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background: var(--dl-line-strong) content-box;
+}
+
+.selectable {
+  user-select: text;
+  cursor: text;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--dl-radius);
+  background: rgb(255 255 255 / 0.12);
+  font-weight: 550;
+  white-space: nowrap;
+  transition: background 140ms var(--dl-ease);
+}
+
+.button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.2);
+}
+
+.button.primary {
+  background: var(--dl-accent);
+  color: var(--dl-on-accent);
+}
+
+.button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dl-accent) 84%, black);
+}
+
+.button.large {
+  min-height: 52px;
+  padding: 0 28px;
+  font-size: 17px;
+}
+
+.button:disabled {
+  opacity: 0.6;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--dl-radius);
+  transition: background 140ms var(--dl-ease);
+}
+
+.icon-button:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+.field {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--dl-line-strong);
+  border-radius: var(--dl-radius);
+  background: var(--dl-bg);
+  user-select: text;
+}
+
+.field::placeholder {
+  color: var(--dl-text-dim);
+  opacity: 1;
+}
+
+.dim {
+  color: var(--dl-text-dim);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

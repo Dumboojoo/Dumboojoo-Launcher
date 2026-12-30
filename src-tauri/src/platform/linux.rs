@@ -1,0 +1,175 @@
+use std::{
+    env,
+    ffi::{OsStr, OsString},
+    os::unix::{fs::PermissionsExt, process::CommandExt},
+    path::Path,
+    process::{Command, Stdio},
+    thread,
+    time::Duration,
+};
+
+use tauri::{Runtime, WebviewWindowBuilder};
+
+pub use super::unix::path_key;
+use super::{Program, StartError, has_extension, missing_cause, unix::split_arguments};
+use crate::errors::Cause;
+
+pub const NAME: &str = "linux";
+/// Programs on Linux usually have no extension, so every file can be chosen.
+pub const GAME_FILE_EXTENSIONS: &[&str] = &[];
+pub const CAN_RUN_AS_ADMIN: bool = false;
+pub const CAN_SET_WORKING_DIR: bool = true;
+
+/// "Exec format error": the kernel does not know how to run this file.
+const ENOEXEC: i32 = 8;
+
+pub fn check_game_file(path: &Path) -> Result<(), Cause> {
+    if let Some(cause) = missing_cause(path) {
+        return Err(cause);
+    }
+    if has_extension(path, "exe") {
+        return Err(Cause::WindowsFileElsewhere);
+    }
+    let info = path.metadata().map_err(|error| Cause::from_io(&error))?;
+    if !info.is_file() {
+        return Err(Cause::WrongFileType);
+    }
+    if info.permissions().mode() & 0o111 == 0 {
+        return Err(Cause::NotExecutable);
+    }
+    Ok(())
+}
+
+/// Opens a file, folder or web address with the program the system has set for it.
+pub fn open(target: &OsStr) -> Result<(), String> {
+    let mut command = Command::new("xdg-open");
+    command
+        .arg(target)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0);
+    remove_appimage_environment(&mut command);
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("xdg-open: {error}"))?;
+    // Problems show up at once. If it is still running, the program was opened.
+    for _ in 0..30 {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => return Ok(()),
+            Ok(Some(status)) => return Err(format!("xdg-open: {status}")),
+            Ok(None) => thread::sleep(Duration::from_millis(100)),
+            Err(error) => return Err(format!("xdg-open: {error}")),
+        }
+    }
+    thread::spawn(move || child.wait());
+    Ok(())
+}
+
+pub fn configure_window<'a, R: Runtime, M: tauri::Manager<R>>(
+    builder: WebviewWindowBuilder<'a, R, M>,
+) -> WebviewWindowBuilder<'a, R, M> {
+    builder.decorations(false)
+}
+
+pub fn start(program: &Program) -> Result<(), StartError> {
+    let mut command = Command::new(&program.file);
+    command
+        .args(split_arguments(&program.arguments)?)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        // Closing the launcher must not close the game.
+        .process_group(0);
+    if let Some(folder) = &program.working_dir {
+        command.current_dir(folder);
+    }
+    remove_appimage_environment(&mut command);
+    let mut child = command.spawn().map_err(|error| {
+        let cause = match error.raw_os_error() {
+            Some(ENOEXEC) => Cause::WrongFileType,
+            _ => Cause::from_io(&error),
+        };
+        StartError::new(cause, error)
+    })?;
+    // Collects the exit status so that no zombie process is left behind.
+    thread::spawn(move || child.wait());
+    Ok(())
+}
+
+/// When the launcher runs as an AppImage, its own library paths are in the
+/// environment. Games must not load those libraries.
+pub fn remove_appimage_environment(command: &mut Command) {
+    let Some(mount) = env::var_os("APPDIR") else {
+        return;
+    };
+    for (name, value) in env::vars_os() {
+        match without_mount(&value, &mount) {
+            Some(cleaned) if cleaned.is_empty() => command.env_remove(&name),
+            Some(cleaned) => command.env(&name, cleaned),
+            None => continue,
+        };
+    }
+    for name in ["APPDIR", "APPIMAGE", "ARGV0", "OWD"] {
+        command.env_remove(name);
+    }
+}
+
+/// `None` if the value does not mention the mounted AppImage.
+fn without_mount(value: &OsString, mount: &OsString) -> Option<OsString> {
+    let mount = Path::new(mount);
+    if mount.as_os_str().is_empty() {
+        return None;
+    }
+    let parts: Vec<_> = env::split_paths(value).collect();
+    let kept: Vec<_> = parts
+        .iter()
+        .filter(|part| !part.starts_with(mount))
+        .collect();
+    if kept.len() == parts.len() {
+        return None;
+    }
+    env::join_paths(kept).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn needs_the_executable_bit() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("game");
+        fs::write(&file, "#!/bin/sh\n").unwrap();
+        assert_eq!(check_game_file(&file), Err(Cause::NotExecutable));
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(check_game_file(&file), Ok(()));
+    }
+
+    #[test]
+    fn passes_arguments_and_working_dir_on() {
+        let dir = tempfile::tempdir().unwrap();
+        start(&Program {
+            file: "/bin/sh".into(),
+            arguments: r#"-c 'printf "%s" "$1" > "out put.txt"' sh 'a b'"#.into(),
+            working_dir: Some(dir.path().to_path_buf()),
+            as_admin: false,
+        })
+        .unwrap();
+        let written = (0..100).any(|_| {
+            thread::sleep(std::time::Duration::from_millis(50));
+            fs::read_to_string(dir.path().join("out put.txt")).is_ok_and(|text| text == "a b")
+        });
+        assert!(written);
+    }
+
+    #[test]
+    fn removes_only_appimage_paths() {
+        let mount = OsString::from("/tmp/.mount_x");
+        let clean = |value: &str| without_mount(&OsString::from(value), &mount);
+        assert_eq!(clean("/tmp/.mount_x/usr/lib:/usr/lib").unwrap(), "/usr/lib");
+        assert_eq!(clean("/tmp/.mount_x/usr/lib").unwrap(), "");
+        assert_eq!(clean("/usr/bin:/bin"), None);
+    }
+}

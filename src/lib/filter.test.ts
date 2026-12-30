@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { recentGames, selectGames, type Scope, type SortKey } from "./filter";
+import type { Game } from "./types";
+
+function game(id: number, name: string, extra: Partial<Game> = {}): Game {
+  return {
+    id,
+    name,
+    source: "manual",
+    sourceName: name,
+    execPath: null,
+    installDir: null,
+    launchArgs: "",
+    workingDir: null,
+    runAsAdmin: false,
+    favorite: false,
+    missing: false,
+    coverImage: null,
+    heroImage: null,
+    addedAt: id,
+    lastPlayedAt: null,
+    collections: [],
+    ...extra,
+  };
+}
+
+const games = [
+  game(1, "Part 10", { lastPlayedAt: 50 }),
+  game(2, "Part 2", { favorite: true }),
+  game(3, "Crème Quest", { collections: [7], lastPlayedAt: 90 }),
+];
+
+function names(search: string, scope: Scope, sort: SortKey) {
+  return selectGames(games, { search, scope, sort }, "en").map(({ name }) => name);
+}
+
+describe("selectGames", () => {
+  it("sorts numbers the way people do", () => {
+    expect(names("", "all", "name")).toEqual(["Crème Quest", "Part 2", "Part 10"]);
+  });
+
+  it("puts games that were never played last", () => {
+    expect(names("", "all", "lastPlayed")).toEqual(["Crème Quest", "Part 10", "Part 2"]);
+  });
+
+  it("finds words in any order and ignores accents", () => {
+    expect(names("quest creme", "all", "name")).toEqual(["Crème Quest"]);
+  });
+
+  it("combines search and scope", () => {
+    expect(names("part", "favorites", "name")).toEqual(["Part 2"]);
+    expect(names("", { collection: 7 }, "name")).toEqual(["Crème Quest"]);
+    expect(names("part", { collection: 7 }, "name")).toEqual([]);
+  });
+});
+
+describe("recentGames", () => {
+  it("fills up with the newest games and respects the limit", () => {
+    expect(recentGames(games, 3).map(({ id }) => id)).toEqual([3, 1, 2]);
+    expect(recentGames(games, 1)).toHaveLength(1);
+  });
+});
